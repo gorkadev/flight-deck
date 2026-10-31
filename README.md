@@ -3,6 +3,34 @@
 Instruments for the [Claude Code](https://claude.com/claude-code) cockpit: small mods that keep the
 things you need in view, right beside the prompt.
 
+Mods, one per folder in [`plugins/`](plugins):
+
+| Mod | What it does | Folder |
+| --- | --- | --- |
+| **Waypoint** | Where you are: the git branch above the prompt, and whether this is the original checkout or a worktree. | [`plugins/waypoint/`](plugins/waypoint) |
+
+## Install
+
+Add the marketplace once, then install the mods you want. At the prompt of a terminal session:
+
+```text
+/plugin marketplace add gorkadev/flight-deck
+/plugin install waypoint@flight-deck
+```
+
+From a shell:
+
+```bash
+claude plugin marketplace add gorkadev/flight-deck
+claude plugin install waypoint@flight-deck
+```
+
+In the desktop app, click **+** next to the prompt box, then **Plugins**, **Add marketplace** with
+`gorkadev/flight-deck`, then **Add plugin**.
+
+To get new versions on their own, turn on auto-update: `/plugin` → **Marketplaces** → **flight-deck**
+→ **Enable auto-update**.
+
 ## Waypoint
 
 Know where you are before you type. Waypoint shows the current git branch above the prompt, and
@@ -16,23 +44,6 @@ whether this is the original checkout or a linked worktree.
 
 The worktree tag turns green, so working in the wrong place is hard to miss. The row follows branch
 changes on its own and stays out of the way outside a git repository.
-
-### Install
-
-At the prompt of a terminal session:
-
-```
-/plugin install waypoint --marketplace gorkadev/flight-deck
-```
-
-Answer `y` to add the marketplace, then pick a scope. From a shell:
-
-```bash
-claude plugin install waypoint --marketplace gorkadev/flight-deck
-```
-
-In the desktop app, click **+** next to the prompt box, then **Plugins**, **Add marketplace** with
-`gorkadev/flight-deck`, then **Add plugin**.
 
 ### Where it shows
 
