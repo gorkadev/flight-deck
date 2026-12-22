@@ -82,7 +82,10 @@ They all react to the same things, each in its own way:
 | Claude is working | gets to work, with coffee breaks |
 | A turn ends | hops; after 20 seconds or more, it is a party |
 | A tool or the turn fails | gets a fright |
+| Tests pass | takes the credit |
+| The context is 75% full or more | gets overwhelmed, until there is room again |
 | Nothing is going on | wanders, slides, dances and tries to fly |
+| A minute goes by without your answer | gets impatient |
 | Three quiet minutes go by | falls asleep |
 | You click it | shows off |
 | You are in a git worktree | wears a hard hat |
@@ -91,7 +94,9 @@ It takes no rows from the session and never covers text: it steps aside, or stay
 while the window is out of focus and holds still if you asked for reduced motion.
 
 Ask for a trick with `/wingman <trick>`: `walk`, `slide`, `fly`, `dance`, `type`, `coffee`,
-`celebrate`, `hop`, `oops`, `love` or `sleep`. It never calls the model.
+`celebrate`, `hop`, `oops`, `love`, `sleep`, `pass`, `full` or `wait`. It never calls the model.
+
+Tests count as passed when a known test runner says so in its output, not by its exit code alone.
 
 It is drawn in the terminal's fullscreen layout, where there is room for it.
 
