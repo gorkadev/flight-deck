@@ -153,6 +153,39 @@ test('never paints over text he cannot avoid', () => {
   expect(lines.every(line => line.length === REGION_COLUMNS)).toBe(true)
 })
 
+test('starts with the penguin, and with the pet picked last after that', async ($, on) => {
+  world(on, '/repo/.git', { pet: 'slash' })
+  const before = await $.ui.mount(SITE)
+  expect((await before.find({ type: 'Client' }))?.props?.props).toMatchObject({ pet: 'penguin' })
+  await before.unmount()
+
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount(SITE)
+  expect((await ui.find({ type: 'Client' }))?.props?.props).toMatchObject({ pet: 'slash' })
+  await ui.unmount()
+})
+
+test('/wingman swaps the pet and remembers it', async ($, on) => {
+  const { store } = world(on)
+  await $.session.start(SESSION)
+  await $.command.run({ ...COMMAND, args: 'slash' })
+
+  const ui = await $.ui.mount(SITE)
+  expect((await ui.find({ type: 'Client' }))?.props?.props).toMatchObject({ pet: 'slash', cue: { trick: 'hop' } })
+  await ui.unmount()
+  expect(store).toEqual({ pet: 'slash' })
+})
+
+test('/wingman still plays tricks and lists what it knows', async ($, on) => {
+  world(on)
+  await $.session.start(SESSION)
+
+  expect((await $.command.run({ ...COMMAND, args: 'fly' })).text).toBe('Wingman: fly')
+  const help = (await $.command.run({ ...COMMAND, args: 'nope' })).text
+  expect(help).toContain('slash')
+  expect(help).toContain('fly')
+})
+
 for (const [name, art] of Object.entries(BODIES)) {
   test(`${name} is drawn on the shared frame, in known colors`, () => {
     const { hat, flyingHat, eyes, torso, feet } = art

@@ -1,4 +1,5 @@
 import type { PetName } from '../types'
+import { drawSlash, SLASH } from './slash'
 import type { Stage } from './stage'
 import { drawUpright } from './upright'
 import type { UprightArt } from './upright'
@@ -54,10 +55,11 @@ const penguin: UprightArt = {
 }
 
 /** The ones that share a body. */
-export const BODIES = { penguin }
+export const BODIES = { penguin, slash: SLASH }
 
 export const CHARACTERS: Record<PetName, Character> = {
   penguin: stage => drawUpright(penguin, stage),
+  slash: drawSlash,
 }
 
 export const PET_NAMES = Object.keys(CHARACTERS) as PetName[]
