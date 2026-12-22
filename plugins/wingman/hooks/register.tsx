@@ -1,0 +1,103 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Cue, PetName, Trick } from '../types'
+import { PET_NAMES } from './characters'
+import { REGION_COLUMNS, REGION_ROWS } from './pet'
+
+const TRICKS: readonly Trick[] = [
+  'walk', 'slide', 'fly', 'dance', 'type', 'coffee', 'celebrate', 'hop', 'oops', 'love', 'sleep',
+]
+const LONG_TURN_MS = 20_000
+const MIN_COLUMNS = 16
+
+const cue = atom({ plugin: 'wingman', key: 'cue' } as const, null as Cue | null)
+const isWorktree = atom({ plugin: 'wingman', key: 'isWorktree' } as const, false)
+const pet = atom({ plugin: 'wingman', key: 'pet' } as const, 'penguin' as PetName)
+
+async function play ($: EngineInterface, trick: Trick) {
+  await update($, cue, last => ({ id: (last?.id ?? 0) + 1, trick }))
+}
+
+const petNamed = (name: unknown) => PET_NAMES.find(known => known === name)
+
+/** The pet picked last, in this session or an earlier one. */
+async function recallPet ($: EngineInterface) {
+  const stored = petNamed(await $.store.get('pet').catch(() => undefined))
+  if (stored !== undefined) await update($, pet, () => stored)
+}
+
+/** A linked worktree has a git dir of its own; the original checkout's is the common one. */
+async function checkWorktree ($: EngineInterface) {
+  const dirs = await $.process
+    .run(['git', 'rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'])
+    .catch(() => undefined)
+  const [gitDir, commonDir] = dirs?.exitCode === 0 ? dirs.stdout.trim().split('\n') : []
+  const next = gitDir !== commonDir
+  if (next !== (await read($, isWorktree))) await update($, isWorktree, () => next)
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'wingman',
+      description: `Pick your pet (${PET_NAMES.join(', ')}) or ask for a trick (${TRICKS.join(', ')})`,
+      argumentHint: '[pet | trick]',
+    })
+    await Promise.all([checkWorktree($), recallPet($)])
+    return next(e)
+  })
+
+  on('command.run', { command: 'wingman' }, async ($, e) => {
+    const asked = e.args.trim().toLowerCase()
+    const picked = petNamed(asked)
+    if (picked !== undefined) {
+      await update($, pet, () => picked)
+      await play($, 'hop')
+      const isKept = await $.store.set('pet', picked).then(() => true, () => false)
+      return { text: isKept ? `Wingman: ${picked}` : `Wingman: ${picked}, for this session only (it could not be saved)` }
+    }
+
+    const trick = asked === '' ? 'love' : TRICKS.find(name => name === asked)
+    if (trick === undefined) return { text: `Pets: ${PET_NAMES.join(', ')}. Tricks: ${TRICKS.join(', ')}` }
+    await play($, trick)
+    return { text: `Wingman: ${trick}` }
+  })
+
+  on('tool.call', async ($, e, next) => {
+    const answer = await next(e)
+    if (answer.isError) await play($, 'oops')
+    return answer
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      if (e.reason === 'answer') await play($, e.durationMs >= LONG_TURN_MS ? 'celebrate' : 'hop')
+      else if (e.reason !== 'aborted') await play($, 'oops')
+      await checkWorktree($)
+    }
+    return next(e)
+  })
+
+  // A cell of no width takes no room from the prompt; what floats from it stands on the band.
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const columns = Math.min(REGION_COLUMNS, e.props.floatColumns - 2)
+    if (e.surface !== 'terminal' || columns < MIN_COLUMNS || e.props.floatRows < REGION_ROWS) return next(e)
+
+    const [lastCue, isLinked, name] = await Promise.all([read($, cue), read($, isWorktree), read($, pet)])
+    const { Box, Client } = $.ui.resolve(e)
+    return (
+      <Box width={0}>
+        <Box position="absolute" anchor="above" right={1}>
+          <Client
+            key="pet"
+            module="./wingman.tsx"
+            width={columns}
+            height={REGION_ROWS}
+            props={{ pet: name, isWorking: e.props.isWorking, isWorktree: isLinked, cue: lastCue }}
+          />
+        </Box>
+      </Box>
+    )
+  })
+}
