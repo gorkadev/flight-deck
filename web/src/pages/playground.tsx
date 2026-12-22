@@ -11,6 +11,9 @@ const TRICKS: readonly { act: Act; when: string }[] = [
   { act: "hop", when: "A quick turn lands" },
   { act: "oops", when: "Something fails" },
   { act: "sleep", when: "Three quiet minutes" },
+  { act: "wait", when: "Your turn" },
+  { act: "pass", when: "Tests pass" },
+  { act: "full", when: "Low on context" },
   { act: "fly", when: "Feeling brave" },
   { act: "slide", when: "In a hurry" },
   { act: "dance", when: "No reason" },
@@ -31,9 +34,9 @@ function Playground() {
       <div className="sticky top-0 z-10 self-end bg-background py-4 md:static md:py-0">
         <Preview settings={settings} request={request} onAct={setCurrent} />
       </div>
-      <ul className="row-span-2 grid auto-rows-fr grid-cols-2 gap-px border bg-border sm:grid-cols-3">
+      <ul className="row-span-2 grid auto-rows-fr grid-cols-2 gap-px border bg-border sm:grid-cols-4">
         {TRICKS.map(({ act, when }) => (
-          <li key={act} className="bg-background">
+          <li key={act} className="bg-background last:col-span-2">
             <Button
               variant={current === act ? "secondary" : "ghost"}
               aria-label={`Play ${act}`}
@@ -43,6 +46,7 @@ function Playground() {
               }
             >
               <Pet
+                className="mx-auto max-w-32"
                 name={settings.name}
                 loop={act}
                 isWorktree={settings.isWorktree}

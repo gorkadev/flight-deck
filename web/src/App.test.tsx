@@ -76,7 +76,7 @@ test("the tricks are one link away from the home page", async () => {
   open()
   await userEvent.click(screen.getByRole("link", { name: "See every trick" }))
 
-  expect(screen.getAllByRole("button", { name: /^Play / })).toHaveLength(12)
+  expect(screen.getAllByRole("button", { name: /^Play / })).toHaveLength(15)
 })
 
 test("copies the commands of the tab that is open", async () => {
