@@ -6,6 +6,7 @@ const BAND = {
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 20,
     bodyColumns: 80,
@@ -19,7 +20,27 @@ const LINKED = '/repo/.git/worktrees/x\n/repo/.git\n'
 
 type Repo = { dirs: string; branch: string; sha?: string; isRepo?: boolean }
 
-function world (on: On, initial: Repo, hasMeter = false) {
+const BADGE_ROW = { type: 'Box', props: { key: 'waypoint' }, children: ['badge'] } as const
+const OTHER_ROW = { plugin: 'other', tree: { type: 'Text', props: {}, children: ['other'] } } as const
+const METER = {
+  plugin: 'context-meter',
+  tree: { type: 'Text', props: {}, children: ['context ~7%'] },
+} as const
+const WAYPOINT = { plugin: 'waypoint', tree: BADGE_ROW } as const
+
+type Row = typeof OTHER_ROW | typeof METER | typeof WAYPOINT
+
+/** The whole band, as the engine stacks these rows. */
+function list (rows: readonly Row[], bodyColumns = 80) {
+  return {
+    plugin: 'waypoint',
+    component: 'AbovePromptList',
+    surface: 'terminal',
+    props: { ...BAND.props, bodyColumns, rows },
+  } as never
+}
+
+function world (on: On, initial: Repo) {
   const live = { repo: initial }
   const clock = mock.clock(on, { now: 0 })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
@@ -32,16 +53,9 @@ function world (on: On, initial: Repo, hasMeter = false) {
     }
     return answer(0, `${live.repo.sha ?? ''}\n`)
   })
-  on('ui.render', ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
-    if (!hasMeter) return <Text>engine</Text>
-    return (
-      <Box flexDirection="column">
-        <Box key="context-meter" width={80} justifyContent="flex-end">
-          <Text>context 20%</Text>
-        </Box>
-      </Box>
-    )
+  on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
   })
   return { live, clock }
 }
@@ -111,19 +125,42 @@ test('keeps what is already drawn in the band', async ($, on) => {
   await ui.unmount()
 })
 
-test('shares the context meter row when there is one', async ($, on) => {
-  world(on, { dirs: PRIMARY, branch: 'master' }, true)
-  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+for (const [order, rows] of [
+  ['after', [METER, OTHER_ROW, WAYPOINT]],
+  ['before', [WAYPOINT, METER, OTHER_ROW]],
+] as const) {
+  test(`shares the context meter row when installed ${order} it`, async ($, on) => {
+    world(on, { dirs: PRIMARY, branch: 'master' })
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  const row = await ui.find({ type: 'Box', key: 'context-meter' })
+    const ui = await $.ui.mount(list(rows))
 
-  expect(row?.text).toContain('⎇ master · original')
-  expect(row?.text).toContain('context 20%')
-  expect(row?.props?.justifyContent).toBe('space-between')
-  expect(await ui.find({ type: 'Box', key: 'waypoint' })).toBeUndefined()
-  await ui.unmount()
-})
+    // The meter goes last, so the badge laid over the bottom line lands on its row.
+    const texts = (await ui.findAll({ type: 'Text' })).map(text => text.text)
+    expect(texts).toEqual(['other', 'context ~7%', '⎇ master · original'])
+    const badge = await ui.find({ type: 'Box', key: 'waypoint' })
+    expect(badge?.text).toBe('⎇ master · original')
+    expect(badge?.props).toMatchObject({ position: 'absolute', bottom: 0, left: 0 })
+    await ui.unmount()
+  })
+}
+
+for (const [reason, rows, columns] of [
+  ['there is no context meter', [OTHER_ROW, WAYPOINT], 80],
+  ['both do not fit on one line', [METER, WAYPOINT], 31],
+] as const) {
+  test(`keeps a row of its own when ${reason}`, async ($, on) => {
+    world(on, { dirs: PRIMARY, branch: 'master' })
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+
+    const ui = await $.ui.mount(list(rows, columns))
+
+    const badge = await ui.find({ type: 'Box', key: 'waypoint' })
+    expect(badge?.text).toBe('badge')
+    expect(badge?.props?.position).toBeUndefined()
+    await ui.unmount()
+  })
+}
 
 test('yields to a survey', async ($, on) => {
   world(on, { dirs: PRIMARY, branch: 'master' })

@@ -1,10 +1,11 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderElement, RenderNode, Timer } from 'claude-code'
+import type { EngineInterface, Register, RenderNode, Timer } from 'claude-code'
 
 import type { Place } from '../types'
 
 const SYNC_MS = 3000
-const METER_ROW = 'context-meter'
+const METER = 'context-meter'
+const MIN_GAP = 2
 
 const place = atom({ plugin: 'waypoint', key: 'place' } as const, null as Place)
 
@@ -54,26 +55,15 @@ async function sync ($: EngineInterface) {
   }
 }
 
-/** The tree with the badge at the left of context-meter's row; undefined when no such row is drawn. */
-function withinMeterRow (node: RenderNode | undefined, badge: RenderNode): RenderElement | undefined {
-  if (typeof node !== 'object' || node === null || node.type !== 'Box') return undefined
+function label (current: NonNullable<Place>) {
+  return `⎇ ${current.branch} · ${current.isWorktree ? 'worktree' : 'original'}`
+}
 
-  const children = node.children ?? []
-  if (node.props?.key === METER_ROW) {
-    return {
-      ...node,
-      props: { ...node.props, justifyContent: 'space-between' },
-      children: [badge, ...children],
-    }
-  }
-
-  for (const [index, child] of children.entries()) {
-    const merged = withinMeterRow(child, badge)
-    if (merged !== undefined) {
-      return { ...node, children: children.map((item, at) => (at === index ? merged : item)) }
-    }
-  }
-  return undefined
+/** All the text a tree draws, to tell how wide a one-line row is. */
+function textOf (node: RenderNode | undefined): string {
+  if (typeof node === 'string') return node
+  if (typeof node !== 'object' || node === null || !('children' in node)) return ''
+  return (node.children ?? []).map(textOf).join('')
 }
 
 export const register: Register = on => {
@@ -98,26 +88,49 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // At the left of context-meter's row, or on a row of its own when that row is not drawn.
+  // A row of its own; the band's arrangement below moves it onto context-meter's when it can.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const [current, beneath] = await Promise.all([read($, place), next(e)])
     if (current === null) return beneath
 
     const { Box, Text } = $.ui.resolve(e)
-    const badge = (
-      <Text color={current.isWorktree ? 'success' : undefined} dimColor={!current.isWorktree}>
-        ⎇ {current.branch} · {current.isWorktree ? 'worktree' : 'original'}
-      </Text>
-    )
-
     return (
-      withinMeterRow(beneath, badge) ?? (
-        <Box flexDirection="column">
-          {beneath}
-          <Box key="waypoint">{badge}</Box>
+      <Box flexDirection="column">
+        {beneath}
+        <Box key="waypoint">
+          <Text color={current.isWorktree ? 'success' : undefined} dimColor={!current.isWorktree}>
+            {label(current)}
+          </Text>
         </Box>
-      )
+      </Box>
+    )
+  })
+
+  // The engine stacks one row per plugin, so sharing a line means giving up our row, putting
+  // context-meter's last and laying the badge over the empty left end of that bottom line.
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) => {
+    const { rows, bodyColumns, hasSurvey } = e.props
+    const meter = rows.find(row => row.plugin === METER)
+    const hasOwnRow = rows.some(row => row.plugin === 'waypoint')
+    const current = await read($, place)
+    if (hasSurvey || meter === undefined || !hasOwnRow || current === null) return next(e)
+
+    const text = label(current)
+    if (text.length + MIN_GAP + textOf(meter.tree).length > bodyColumns) return next(e)
+
+    const others = rows.filter(row => row !== meter && row.plugin !== 'waypoint')
+    const beneath = await next({ ...e, props: { ...e.props, rows: [...others, meter] } })
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="column">
+        {beneath}
+        <Box key="waypoint" position="absolute" bottom={0} left={0}>
+          <Text color={current.isWorktree ? 'success' : undefined} dimColor={!current.isWorktree}>
+            {text}
+          </Text>
+        </Box>
+      </Box>
     )
   })
 }

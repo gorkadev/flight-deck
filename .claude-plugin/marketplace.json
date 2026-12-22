@@ -9,7 +9,7 @@
       "name": "waypoint",
       "source": "./plugins/waypoint",
       "description": "Where you are in the repository: the current git branch, and whether this is the original checkout or a worktree.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "productivity"
     }
   ],

@@ -53,16 +53,14 @@ not draw it.
 ### Sharing a row with context-meter
 
 Waypoint works on its own. With
-[context-meter](https://github.com/midudev/better-claude) installed, it can also sit on the same row
-instead of adding one of its own:
+[context-meter](https://github.com/midudev/better-claude) installed, it sits on the same row
+instead of adding one of its own, whichever was installed first:
 
 ```
 ⎇ master · original                                    context 20%
 ```
 
-Only the plugin listed first can join the other's row, and a new install goes last. To share the row,
-move `"waypoint@flight-deck": true` to the top of `enabledPlugins` in `~/.claude/settings.json` and
-start a new session.
+When the terminal is too narrow for both, each keeps its own row.
 
 ## Development
 
