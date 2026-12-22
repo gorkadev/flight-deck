@@ -1,0 +1,198 @@
+import { expect, mock, test } from 'claude-code/testing'
+import type { On } from 'claude-code'
+
+import type { PetProps } from '../types'
+import { PET_NAMES, BODIES } from './characters'
+import { createPet, draw, REGION_COLUMNS, REGION_ROWS, start, step } from './pet'
+import type { Act, Taken } from './pet'
+import { PALETTE, SLIDE_WIDTH, SPRITE_WIDTH } from './sprites'
+import { toRuns } from './wingman'
+
+const PROPS = {
+  maxColumns: 40,
+  floatRows: 8,
+  floatColumns: 40,
+  isWorking: false,
+  view: {},
+} as const
+
+const SITE = { plugin: 'wingman', surface: 'terminal', component: 'BesidePrompt', props: PROPS } as const
+
+const COMMAND = {
+  command: 'wingman',
+  origin: { kind: 'composer' },
+  presentation: { isFullscreen: true, columns: 120 },
+} as const
+
+const RESTING: PetProps = { pet: 'penguin', isWorking: false, isWorktree: false, cue: null }
+const WORKING: PetProps = { ...RESTING, isWorking: true }
+
+function world (on: On, gitDir = '/repo/.git', store: Record<string, unknown> = {}) {
+  mock.clock(on, { now: 0 })
+  on('store.get', (_, e) => ({ value: store[e.key] }) as never)
+  on('store.set', (_, e) => {
+    store[e.key] = e.value
+    return { value: undefined } as never
+  })
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: undefined }) as never)
+  on('process.run', () => ({ value: { exitCode: 0, stdout: `${gitDir}\n/repo/.git\n`, stderr: '' } }) as never)
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  return { store }
+}
+
+const SESSION = { cwd: '/repo', surface: 'terminal', isInteractive: true } as const
+
+function newPet () {
+  return createPet(REGION_COLUMNS, 0, () => 0.3)
+}
+
+function run (pet: ReturnType<typeof newPet>, props: PetProps, frames: number, taken: readonly Taken[] = []) {
+  for (let i = 0; i < frames; i++) step(pet, props, REGION_COLUMNS, REGION_ROWS, taken)
+}
+
+test('stands above the prompt and moves on his own', async ($, on) => {
+  world(on)
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount(SITE)
+  await ui.resize({ in: 'pet', columns: REGION_COLUMNS, rows: REGION_ROWS })
+
+  const before = JSON.stringify(await ui.drawn({ in: 'pet' }))
+  expect(before).toMatch(/[▀▄█]/)
+  await ui.advance(3000)
+  expect(JSON.stringify(await ui.drawn({ in: 'pet' }))).not.toBe(before)
+  await ui.unmount()
+})
+
+test('holds still for a viewer who asked for less motion', async ($, on) => {
+  world(on)
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount(SITE)
+  await ui.setMotionReduced(true)
+
+  const before = JSON.stringify(await ui.drawn({ in: 'pet' }))
+  await ui.advance(5000)
+  expect(JSON.stringify(await ui.drawn({ in: 'pet' }))).toBe(before)
+  await ui.unmount()
+})
+
+test('stays away where there is no room for him', async ($, on) => {
+  world(on)
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount({ ...SITE, props: { ...PROPS, floatRows: 4 } })
+
+  expect(await ui.find({ type: 'Client' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('wears a hard hat in a worktree', async ($, on) => {
+  world(on, '/repo/.git/worktrees/x')
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount(SITE)
+
+  expect((await ui.find({ type: 'Client' }))?.props?.props).toMatchObject({ isWorktree: true })
+  await ui.unmount()
+})
+
+for (const [durationMs, reason, trick] of [
+  [60_000, 'answer', 'celebrate'],
+  [2_000, 'answer', 'hop'],
+  [2_000, 'error', 'oops'],
+] as const) {
+  test(`a turn that ends in ${reason} after ${durationMs / 1000}s: ${trick}`, async ($, on) => {
+    world(on)
+    await $.session.start(SESSION)
+    await $.turn.complete({ answer: '', durationMs, isAborted: false, turnId: 't', reason })
+    const ui = await $.ui.mount(SITE)
+
+    expect((await ui.find({ type: 'Client' }))?.props?.props).toMatchObject({ cue: { trick } })
+    await ui.unmount()
+  })
+}
+
+test('works while Claude works and rests afterwards', () => {
+  const pet = newPet()
+  run(pet, WORKING, 2)
+  expect(pet.act).toBe('type')
+  run(pet, RESTING, 95)
+  expect(pet.act).not.toBe('type')
+})
+
+test('reacts to a new cue once, whatever he was doing', () => {
+  const pet = newPet()
+  const props: PetProps = { ...WORKING, cue: { id: 1, trick: 'celebrate' } }
+  run(pet, props, 1)
+  expect(pet.act).toBe('celebrate')
+  run(pet, props, 60)
+  expect(pet.act).toBe('type')
+})
+
+test('nods off when nothing happens for a while', () => {
+  const pet = newPet()
+  run(pet, RESTING, 2000)
+  expect(pet.act).toBe('sleep')
+})
+
+test('steps aside from text, also while working', () => {
+  const pet = newPet()
+  const taken = [{ x: 18, y: 6, columns: 16, rows: 1 }]
+  run(pet, WORKING, 60, taken)
+  expect(pet.x + 11).toBeLessThanOrEqual(18)
+  expect(pet.act).toBe('type')
+})
+
+test('never paints over text he cannot avoid', () => {
+  const pet = newPet()
+  const taken = [{ x: 0, y: 5, columns: REGION_COLUMNS, rows: 1 }]
+  start(pet, 'celebrate', REGION_COLUMNS)
+  run(pet, RESTING, 10, taken)
+
+  const lines = toRuns(draw(pet, RESTING, REGION_COLUMNS, REGION_ROWS), taken).map(l => l.map(r => r.text).join(''))
+  expect(lines[5]!.trim()).toBe('')
+  expect(lines[4]!.trim()).not.toBe('')
+  expect(lines.every(line => line.length === REGION_COLUMNS)).toBe(true)
+})
+
+for (const [name, art] of Object.entries(BODIES)) {
+  test(`${name} is drawn on the shared frame, in known colors`, () => {
+    const { hat, flyingHat, eyes, torso, feet } = art
+    const sliding = 'sliding' in art ? art.sliding : []
+    const upright = [...hat, ...flyingHat, ...Object.values(eyes).flat(), ...torso, ...Object.values(feet)]
+    expect(upright.every(line => line.length === SPRITE_WIDTH)).toBe(true)
+    expect(sliding.every(line => line.length === SLIDE_WIDTH)).toBe(true)
+    expect([hat, flyingHat, ...Object.values(eyes)].every(part => part.length === 3)).toBe(true)
+    expect(torso.length).toBe(5)
+    expect([...upright, ...sliding].join('').replaceAll('.', '').split('').every(color => color in PALETTE)).toBe(true)
+  })
+}
+
+const ACTS: readonly Act[] = [
+  'idle', 'walk', 'slide', 'fly', 'dance', 'type', 'coffee', 'celebrate', 'hop', 'oops', 'love', 'sleep',
+]
+
+/** Every frame of an act from start to end, as text. */
+function film (name: PetProps['pet'], act: Act, isWorktree = false) {
+  const pet = { ...newPet(), x: 12 }
+  const props = { ...RESTING, pet: name, isWorktree }
+  const frames: string[] = []
+  start(pet, act, REGION_COLUMNS)
+  do {
+    const pixels = draw(pet, props, REGION_COLUMNS, REGION_ROWS)
+    frames.push(pixels.map(row => row.map(color => color ?? '.').join('')).join('\n'))
+    step(pet, props, REGION_COLUMNS, REGION_ROWS, [])
+  } while (pet.t > 0)
+  return frames
+}
+
+for (const name of PET_NAMES) {
+  test(`${name} has its own way of doing every trick, in known colors`, () => {
+    const films = ACTS.map(act => film(name, act))
+    expect(new Set(films.map(frames => frames.join())).size).toBe(ACTS.length)
+    for (const frames of films) {
+      expect(new Set(frames).size).toBeGreaterThan(1)
+      expect([...new Set(frames.join('').replace(/[.\n]/g, ''))].filter(color => !(color in PALETTE))).toEqual([])
+      expect(frames.every(frame => /[^.\n]/.test(frame))).toBe(true)
+    }
+    expect(film(name, 'idle', true)).not.toEqual(film(name, 'idle'))
+  })
+}
