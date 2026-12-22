@@ -8,6 +8,7 @@ Mods, one per folder in [`plugins/`](plugins):
 | Mod | What it does | Folder |
 | --- | --- | --- |
 | **Waypoint** | Where you are: the git branch above the prompt, and whether this is the original checkout or a worktree. | [`plugins/waypoint/`](plugins/waypoint) |
+| **Wingman** | A pixel-art pet that lives above the prompt and reacts to what Claude is doing. | [`plugins/wingman/`](plugins/wingman) |
 
 ## Install
 
@@ -16,6 +17,7 @@ Add the marketplace once, then install the mods you want. At the prompt of a ter
 ```text
 /plugin marketplace add gorkadev/flight-deck
 /plugin install waypoint@flight-deck
+/plugin install wingman@flight-deck
 ```
 
 From a shell:
@@ -23,6 +25,7 @@ From a shell:
 ```bash
 claude plugin marketplace add gorkadev/flight-deck
 claude plugin install waypoint@flight-deck
+claude plugin install wingman@flight-deck
 ```
 
 In the desktop app, click **+** next to the prompt box, then **Plugins**, **Add marketplace** with
@@ -62,11 +65,46 @@ instead of adding one of its own, whichever was installed first:
 
 When the terminal is too narrow for both, each keeps its own row.
 
+## Wingman
+
+A pixel-art pet that stands right above the prompt. Pick yours, and it is remembered:
+
+- `/wingman penguin`: an aviator who swears he can fly.
+- `/wingman slash`: a card on legs, a nod to shadcn/ui. It builds itself while Claude works, loses its
+  border when something fails and sleeps as a skeleton.
+- `/wingman ducky`: a rubber duck. No legs, no wings, no intention of helping: it listens to your bug
+  while Claude works, bathes in your coffee and stares at you.
+
+They all react to the same things, each in its own way:
+
+| When | Your pet |
+| --- | --- |
+| Claude is working | gets to work, with coffee breaks |
+| A turn ends | hops; after 20 seconds or more, it is a party |
+| A tool or the turn fails | gets a fright |
+| Nothing is going on | wanders, slides, dances and tries to fly |
+| Three quiet minutes go by | falls asleep |
+| You click it | shows off |
+| You are in a git worktree | wears a hard hat |
+
+It takes no rows from the session and never covers text: it steps aside, or stays behind it. It rests
+while the window is out of focus and holds still if you asked for reduced motion.
+
+Ask for a trick with `/wingman <trick>`: `walk`, `slide`, `fly`, `dance`, `type`, `coffee`,
+`celebrate`, `hop`, `oops`, `love` or `sleep`. It never calls the model.
+
+It is drawn in the terminal's fullscreen layout, where there is room for it.
+
+To add a pet, register it in [`characters.ts`](plugins/wingman/hooks/characters.ts). With arms and legs,
+its art is enough: it moves like the penguin. To act in its own way, it draws its own frames, as
+[`slash.ts`](plugins/wingman/hooks/slash.ts) and [`ducky.ts`](plugins/wingman/hooks/ducky.ts) do.
+
 ## Development
 
 ```bash
 claude plugin test plugins/waypoint
 claude plugin validate plugins/waypoint
+claude --plugin-dir plugins/wingman   # try a mod live; it reloads as you edit
 ```
 
 ## License
