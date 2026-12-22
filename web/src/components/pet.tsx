@@ -75,6 +75,7 @@ function Pet({ className, ...props }: PetProps) {
         pet: name ?? "penguin",
         isWorking: isWorking ?? false,
         isWorktree: isWorktree ?? false,
+        isCrowded: false,
         cue: null,
       }
 

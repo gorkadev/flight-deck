@@ -6,6 +6,7 @@ import { PET_NAMES, BODIES } from './characters'
 import { createPet, draw, REGION_COLUMNS, REGION_ROWS, start, step } from './pet'
 import type { Act, Taken } from './pet'
 import { PALETTE, SLIDE_WIDTH, SPRITE_WIDTH } from './sprites'
+import { verdictOf } from './verdict'
 import { toRuns } from './wingman'
 
 const PROPS = {
@@ -24,7 +25,7 @@ const COMMAND = {
   presentation: { isFullscreen: true, columns: 120 },
 } as const
 
-const RESTING: PetProps = { pet: 'penguin', isWorking: false, isWorktree: false, cue: null }
+const RESTING: PetProps = { pet: 'penguin', isWorking: false, isWorktree: false, isCrowded: false, cue: null }
 const WORKING: PetProps = { ...RESTING, isWorking: true }
 
 function world (on: On, gitDir = '/repo/.git', store: Record<string, unknown> = {}) {
@@ -133,6 +134,33 @@ test('nods off when nothing happens for a while', () => {
   expect(pet.act).toBe('sleep')
 })
 
+test('gets impatient a minute after a turn ends, but not before anything happened', () => {
+  const actsIn = (cue: PetProps['cue']) => {
+    const pet = newPet()
+    const acts: Act[] = []
+    for (let i = 0; i < 900; i++) {
+      step(pet, { ...RESTING, cue }, REGION_COLUMNS, REGION_ROWS, [])
+      if (pet.act === 'wait') {
+        expect(i).toBeGreaterThan(599)
+        acts.push(pet.act)
+      }
+    }
+    return [...new Set(acts)]
+  }
+  expect(actsIn({ id: 1, trick: 'hop' })).toEqual(['wait'])
+  expect(actsIn(null)).toEqual([])
+})
+
+test('spends its free time overwhelmed while the context is full', () => {
+  const pet = newPet()
+  const acts = new Set<Act>()
+  for (let i = 0; i < 300; i++) {
+    step(pet, { ...RESTING, isCrowded: true }, REGION_COLUMNS, REGION_ROWS, [])
+    acts.add(pet.act)
+  }
+  expect(acts.has('full')).toBe(true)
+})
+
 test('steps aside from text, also while working', () => {
   const pet = newPet()
   const taken = [{ x: 18, y: 6, columns: 16, rows: 1 }]
@@ -201,6 +229,7 @@ for (const [name, art] of Object.entries(BODIES)) {
 
 const ACTS: readonly Act[] = [
   'idle', 'walk', 'slide', 'fly', 'dance', 'type', 'coffee', 'celebrate', 'hop', 'oops', 'love', 'sleep',
+  'pass', 'full', 'wait',
 ]
 
 /** Every frame of an act from start to end, as text. */
@@ -229,3 +258,53 @@ for (const name of PET_NAMES) {
     expect(film(name, 'idle', true)).not.toEqual(film(name, 'idle'))
   })
 }
+
+for (const [command, output, verdict] of [
+  ['npx vitest run', ' \u001b[2m Tests \u001b[22m \u001b[32m7 passed\u001b[39m (7)', 'pass'],
+  ['bun test', ' 20 pass\n 0 fail', 'pass'],
+  ['go test ./...', 'ok  \texample.com/a\t0.1s', 'pass'],
+  ['cargo test', 'test result: ok. 5 passed; 0 failed; 0 ignored', 'pass'],
+  ['pytest -q | tail -3', '1 failed, 4 passed in 0.2s', 'fail'],
+  ['npm test', '# pass 3\n# fail 1', 'fail'],
+  ['npm test', 'Command running in background with ID: b1', undefined],
+  ['cat notes.txt', '7 passed', undefined],
+] as const) {
+  test(`a run of ${command} that prints ${JSON.stringify(output)}: ${verdict}`, () => {
+    expect(verdictOf(command, output)).toBe(verdict)
+  })
+}
+
+test('tells apart tests that passed, tests that failed behind a pipe, and other commands', async ($, on) => {
+  let output = ''
+  on('tool.call', () => ({ result: {}, text: output }) as never)
+  world(on)
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount(SITE)
+  const cueAfter = async (command: string, text: string) => {
+    output = text
+    await $.tool.call({ tool: 'Bash', command, description: 'x' })
+    return ((await ui.find({ type: 'Client' }))?.props?.props as PetProps).cue
+  }
+
+  expect(await cueAfter('ls', '3 passed')).toBe(null)
+  expect(await cueAfter('npm test', '3 passed')).toMatchObject({ trick: 'pass' })
+  expect(await cueAfter('npm test | tail', '1 failed, 2 passed')).toMatchObject({ trick: 'oops' })
+  await ui.unmount()
+})
+
+test('gets overwhelmed when the context fills up, and over it when there is room again', async ($, on) => {
+  world(on)
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount(SITE)
+  const propsAt = async (percent?: number) => {
+    await $.session.measure({ context: { window: 200_000, percent }, rateLimits: [], changed: ['context'] })
+    return (await ui.find({ type: 'Client' }))?.props?.props
+  }
+
+  expect(await propsAt(74)).toMatchObject({ isCrowded: false, cue: null })
+  expect(await propsAt(75)).toMatchObject({ isCrowded: true, cue: { id: 1, trick: 'full' } })
+  expect(await propsAt(80)).toMatchObject({ isCrowded: true, cue: { id: 1 } })
+  expect(await propsAt()).toMatchObject({ isCrowded: false, cue: { id: 2, trick: 'hop' } })
+  await ui.unmount()
+})

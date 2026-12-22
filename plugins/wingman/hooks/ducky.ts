@@ -1,4 +1,4 @@
-import { BANG, HEART, NOTE, SLIDE_WIDTH, SPRITE_WIDTH, STAR, Z } from './sprites'
+import { BANG, CHECK, HEART, NOTE, SLIDE_WIDTH, SPRITE_WIDTH, STAR, Z } from './sprites'
 import { besideOf } from './stage'
 import type { Stage } from './stage'
 
@@ -196,6 +196,37 @@ function capsize (stage: Stage) {
   if (t < 20) stamp(BANG, besideOf(stage, 1).left, 4)
 }
 
+const SHADES = ['...KKKKKK..', '....KK.KK..']
+
+/** Puts its shades on. It never doubted it. */
+function gloat (stage: Stage) {
+  const { t, x, isFacingLeft, stamp } = stage
+  const head = drawDuck(stage, { isSquashed: t > 14 && t % 8 < 4 })
+  stamp(SHADES, x, Math.min(head + 2, t - 3), isFacingLeft)
+  if (t > 12) stamp(CHECK, besideOf(stage, CHECK[0]!.length).left, 6)
+}
+
+/** The water rises, and it goes up with it until there is no more up. */
+function flood (stage: Stage) {
+  const { t, x, height, dot, stamp } = stage
+  const level = Math.min(5, Math.floor(t / 7))
+  const isStuck = level === 5
+  drawDuck(stage, { lift: level, head: isStuck ? (t % 16 < 8 ? 'stare' : 'squint') : 'open' })
+  for (let i = x - 3; i < x + SPRITE_WIDTH + 3; i++) {
+    for (let y = 0; y <= level; y++) dot(i, height - 1 - y, 'B')
+    dot(i, height - 2 - level, (i + t) % 5 < 2 ? 'C' : 'B')
+  }
+  if (isStuck) stamp(SOAP[0]!, x + 2 + (t % 7), height - 2 - t % 5)
+}
+
+/** Three dots, and a look that says it has all day. */
+function judge (stage: Stage) {
+  const { t, dot } = stage
+  drawDuck(stage, { head: t < 12 ? 'open' : t < 32 ? 'stare' : 'squint' })
+  const { left } = besideOf(stage, 5)
+  for (let i = 0; i < Math.floor(t / 8) % 4; i++) dot(left + i * 2, 9, 'S')
+}
+
 export function drawDucky (stage: Stage) {
   const { act, t, stamp } = stage
 
@@ -214,6 +245,9 @@ export function drawDucky (stage: Stage) {
     case 'hop': return squeak(stage)
     case 'oops': return capsize(stage)
     case 'sleep': return sleep(stage)
+    case 'pass': return gloat(stage)
+    case 'full': return flood(stage)
+    case 'wait': return judge(stage)
     case 'dance': {
       const isTurned = Math.floor(t / 4) % 2 === 0
       const isUp = Math.floor(t / 2) % 2 === 0

@@ -30,6 +30,8 @@ export const FRAME_MS = 100
 export const REGION_COLUMNS = 34
 export const REGION_ROWS = 8
 export const SLEEP_AFTER = 1800
+/** A minute after Claude is done, it is your turn, and he lets you know. */
+export const WAIT_AFTER = 600
 
 const LENGTH: Record<Exclude<Act, 'walk' | 'slide'>, number> = {
   idle: 40,
@@ -42,10 +44,13 @@ const LENGTH: Record<Exclude<Act, 'walk' | 'slide'>, number> = {
   oops: 26,
   love: 22,
   sleep: 60,
+  pass: 34,
+  full: 64,
+  wait: 40,
 }
 
 /** Acts he leaves to step aside from text; a short trick is played out where he stands. */
-const SETTLED: readonly Act[] = ['idle', 'sleep', 'type', 'coffee']
+const SETTLED: readonly Act[] = ['idle', 'sleep', 'type', 'coffee', 'full', 'wait']
 /** What he gets up to with nothing to do. */
 const IDLE_TRICKS: readonly Act[] = ['walk', 'walk', 'slide', 'fly', 'dance', 'idle', 'idle']
 const CLICK_TRICKS: readonly Trick[] = ['love', 'fly', 'dance', 'slide']
@@ -105,6 +110,9 @@ function lengthOf (pet: Pet) {
 function choose (pet: Pet, props: PetProps): Act {
   if (props.isWorking) return pet.act === 'type' && pet.random() < 0.35 ? 'coffee' : 'type'
   if (pet.quiet > SLEEP_AFTER) return 'sleep'
+  if (props.isCrowded && pet.act !== 'full' && pet.random() < 0.6) return 'full'
+  // With no cue nothing has happened yet, so nobody is waiting for you.
+  if (props.cue !== null && pet.quiet > WAIT_AFTER && pet.act !== 'wait' && pet.random() < 0.6) return 'wait'
   return pet.act === 'idle' ? pick(pet.random, IDLE_TRICKS) : 'idle'
 }
 

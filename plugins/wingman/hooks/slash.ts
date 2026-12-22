@@ -236,6 +236,55 @@ function like (stage: Stage) {
   stamp(HEART, besideOf(stage, 3).left, 7 - Math.floor(t / 4))
 }
 
+const TICK = ['.....W', 'W...W.', '.W.W..', '..W...']
+/** Around the middle of its face, clockwise. */
+const SPINNER = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const
+
+/** A checkbox, checked. */
+function check (stage: Stage) {
+  const { t, x, stamp } = stage
+  if (t < 5 || t >= 28) return drawBody(SLASH, stage, { eyes: 'happy', squash: t < 5 })
+  const lift = t < 11 ? [2, 3, 3, 2, 1, 0][t - 5]! : 0
+  const top = topOf(stage, lift)
+  const box = through(stage, (px, py, color) => {
+    const isInside = px >= x + 2 && px <= x + 8 && py >= top + 4 && py <= top + 9
+    stage.dot(px, py, isInside || color === 'A' ? 'N' : color)
+  })
+  drawBody(SLASH, box, { lift, wings: 'up' })
+  // Ticked with a single stroke, left to right.
+  stamp(TICK.map(line => [...line].map((color, i) => (i <= t - 7 ? color : '.')).join('')), x + 2, top + 5)
+}
+
+/** Its content no longer fits. */
+function overflow (stage: Stage) {
+  const { t, x, dot } = stage
+  const top = topOf(stage)
+  const { isOnRight } = besideOf(stage, 8)
+  const out = isOnRight ? 1 : -1
+  const isStraining = t > 36
+  drawBody(SLASH, isStraining && t % 8 < 4 ? recolored(stage, { A: 'R' }) : stage, { gaze: [out, 1], wings: isStraining ? 'up' : 'out' })
+  for (const [i, color] of ['L', 'I', 'L', 'P'].entries()) {
+    const length = Math.min(12 - (i * 5) % 4, Math.floor(t / 3) - i)
+    for (let dx = 0; dx < length; dx++) dot(x + 5 + out * (dx + 1), top + 6 + i, color)
+  }
+}
+
+/** Pending. */
+function spin (stage: Stage) {
+  const { t, x, dot } = stage
+  const top = topOf(stage)
+  const isLoading = t >= 20
+  const isPulsing = Math.floor(t / 5) % 2 === 0
+  const colors = { ...(isPulsing ? { I: 'C' } : {}), ...(isLoading ? { W: 'X' } : {}) }
+  const face = through(stage, (px, py, color) => stage.dot(px, py, py > top + 3 ? colors[color as 'I' | 'W'] ?? color : color))
+  drawBody(SLASH, face, { gaze: [0, t < 10 ? 1 : 0] })
+  if (!isLoading) return
+  for (const [i, [dx, dy]] of SPINNER.entries()) {
+    const age = (t - i + 80) % SPINNER.length
+    dot(x + 5 + dx, top + 5 + dy, age === 0 ? 'W' : age < 3 ? 'L' : 'Q')
+  }
+}
+
 export function drawSlash (stage: Stage) {
   switch (stage.act) {
     case 'type': return build(stage)
@@ -249,6 +298,9 @@ export function drawSlash (stage: Stage) {
     case 'celebrate': return celebrate(stage)
     case 'hop': return press(stage)
     case 'love': return like(stage)
+    case 'pass': return check(stage)
+    case 'full': return overflow(stage)
+    case 'wait': return spin(stage)
     default: return drawBody(SLASH, stage, lookOf(stage))
   }
 }

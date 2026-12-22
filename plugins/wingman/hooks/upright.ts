@@ -1,4 +1,5 @@
-import { BANG, CUP, HARD_HAT, HEART, LAPTOP, NOTE, SLIDE_WIDTH, SPRITE_HEIGHT, STAR, Z } from './sprites'
+import { BANG, CHECK, CUP, HARD_HAT, HEART, LAPTOP, NOTE, QUESTION, SLIDE_WIDTH, SPRITE_HEIGHT, STAR, Z } from './sprites'
+import { besideOf } from './stage'
 import type { Stage } from './stage'
 
 /**
@@ -84,6 +85,16 @@ export function lookOf ({ act, t, isFacingLeft }: Stage): Look {
       return { ...STANDING, gaze: [t % 4 < 2 ? -1 : 1, 0], wings: 'up', lift: t < 4 ? 3 : 0, sway: t > 4 && t < 16 ? (t % 2 ? 1 : -1) : 0 }
     case 'love':
       return { ...STANDING, eyes: 'happy', wings: beat ? 'out' : 'down', sway: Math.floor(t / 4) % 2 }
+    case 'pass':
+      return { ...STANDING, eyes: 'happy', wings: 'up', lift: t < 12 ? [0, 2, 3, 3, 2, 0][Math.floor(t / 2)]! : 0 }
+    case 'full':
+      // Holding back the paperwork.
+      return { ...STANDING, gaze: [Math.floor(t / 8) % 2 === 0 ? -1 : 1, 0], wings: 'out', sway: t > 40 ? (t % 2 ? 1 : 0) : 0, squash: t > 40 }
+    case 'wait': {
+      // Down at the prompt, up at you, and a foot that will not stay still.
+      const isBlinking = t >= 28 && t < 31
+      return { ...STANDING, eyes: isBlinking ? 'shut' : 'open', gaze: [0, t < 14 ? 1 : 0], feet: Math.floor(t / 3) % 2 === 0 ? 'stand' : 'left' }
+    }
     case 'sleep':
       return { ...STANDING, eyes: 'shut', feet: 'none', lift: -1, squash: t % 30 > 15 }
     default: {
@@ -178,6 +189,18 @@ export function drawUpright (character: UprightArt, stage: Stage) {
   if (act === 'love') {
     stamp(HEART, x + 12, floor + 4 - Math.floor(t / 4))
     if (t > 6) stamp(HEART, x - 4, floor + 6 - Math.floor(t / 4))
+  }
+  if (act === 'pass' && t > 4) stamp(CHECK, besideOf(stage, 7).left, floor + 2)
+  if (act === 'wait' && t >= 14) stamp(QUESTION, besideOf(stage, 3).left, floor)
+  if (act === 'full') {
+    const pile = Math.min(10, 2 + Math.floor(t / 4))
+    for (let i = 0; i < pile; i++) {
+      const lean = i > 5 ? Math.round(Math.sin(t / 3 + i / 3)) : 0
+      for (const left of [stage.x - 7, stage.x + 13]) {
+        for (let dx = 0; dx < 5; dx++) dot(left + lean + dx, height - 1 - i, i % 2 === 0 ? 'W' : 'L')
+      }
+    }
+    dot(x + (Math.floor(t / 5) % 2 === 0 ? 0 : 10), head + 2 + t % 5, 'C')
   }
   if (act === 'oops' && t < 20) stamp(BANG, x + 12, head)
   if (act === 'fly' && t >= 31) {

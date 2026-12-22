@@ -4,15 +4,20 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Cue, PetName, Trick } from '../types'
 import { PET_NAMES } from './characters'
 import { REGION_COLUMNS, REGION_ROWS } from './pet'
+import { verdictOf } from './verdict'
 
 const TRICKS: readonly Trick[] = [
   'walk', 'slide', 'fly', 'dance', 'type', 'coffee', 'celebrate', 'hop', 'oops', 'love', 'sleep',
+  'pass', 'full', 'wait',
 ]
 const LONG_TURN_MS = 20_000
 const MIN_COLUMNS = 16
+/** Percent of the context window from which there is little left. */
+const CROWDED_AT = 75
 
 const cue = atom({ plugin: 'wingman', key: 'cue' } as const, null as Cue | null)
 const isWorktree = atom({ plugin: 'wingman', key: 'isWorktree' } as const, false)
+const isCrowded = atom({ plugin: 'wingman', key: 'isCrowded' } as const, false)
 const pet = atom({ plugin: 'wingman', key: 'pet' } as const, 'penguin' as PetName)
 
 async function play ($: EngineInterface, trick: Trick) {
@@ -67,7 +72,22 @@ export const register: Register = on => {
   on('tool.call', async ($, e, next) => {
     const answer = await next(e)
     if (answer.isError) await play($, 'oops')
+    else if (e.tool === 'Bash') {
+      const verdict = verdictOf(e.command, answer.text ?? '')
+      if (verdict !== undefined) await play($, verdict === 'pass' ? 'pass' : 'oops')
+    }
     return answer
+  })
+
+  on('session.measure', async ($, e, next) => {
+    if (e.changed.includes('context')) {
+      const isFull = (e.context.percent ?? 0) >= CROWDED_AT
+      if (isFull !== (await read($, isCrowded))) {
+        await update($, isCrowded, () => isFull)
+        await play($, isFull ? 'full' : 'hop')
+      }
+    }
+    return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
@@ -84,7 +104,9 @@ export const register: Register = on => {
     const columns = Math.min(REGION_COLUMNS, e.props.floatColumns - 2)
     if (e.surface !== 'terminal' || columns < MIN_COLUMNS || e.props.floatRows < REGION_ROWS) return next(e)
 
-    const [lastCue, isLinked, name] = await Promise.all([read($, cue), read($, isWorktree), read($, pet)])
+    const [lastCue, isLinked, isFull, name] = await Promise.all([
+      read($, cue), read($, isWorktree), read($, isCrowded), read($, pet),
+    ])
     const { Box, Client } = $.ui.resolve(e)
     return (
       <Box width={0}>
@@ -94,7 +116,7 @@ export const register: Register = on => {
             module="./wingman.tsx"
             width={columns}
             height={REGION_ROWS}
-            props={{ pet: name, isWorking: e.props.isWorking, isWorktree: isLinked, cue: lastCue }}
+            props={{ pet: name, isWorking: e.props.isWorking, isWorktree: isLinked, isCrowded: isFull, cue: lastCue }}
           />
         </Box>
       </Box>
