@@ -11,6 +11,7 @@ import {
 } from "@crew/pet"
 import type { Act } from "@crew/pet"
 import type { PetName } from "@crew/../types"
+import { isChristmas } from "@crew/season"
 import { PALETTE, SPRITE_WIDTH } from "@crew/sprites"
 import { cn } from "@/lib/utils"
 
@@ -76,6 +77,7 @@ function Pet({ className, ...props }: PetProps) {
         isWorking: isWorking ?? false,
         isWorktree: isWorktree ?? false,
         isCrowded: false,
+        isChristmas: isChristmas(Date.now()),
         cue: null,
       }
 

@@ -6,6 +6,7 @@ import { PET_NAMES, BODIES } from './characters'
 import { createPet, draw, REGION_COLUMNS, REGION_ROWS, start, step } from './pet'
 import type { Act, Taken } from './pet'
 import { PALETTE, SLIDE_WIDTH, SPRITE_WIDTH } from './sprites'
+import { isChristmas } from './season'
 import { verdictOf } from './verdict'
 import { toRuns } from './crew'
 
@@ -25,7 +26,7 @@ const COMMAND = {
   presentation: { isFullscreen: true, columns: 120 },
 } as const
 
-const RESTING: PetProps = { pet: 'penguin', isWorking: false, isWorktree: false, isCrowded: false, cue: null }
+const RESTING: PetProps = { pet: 'penguin', isWorking: false, isWorktree: false, isCrowded: false, isChristmas: false, cue: null }
 const WORKING: PetProps = { ...RESTING, isWorking: true }
 
 function world (on: On, gitDir = '/repo/.git', store: Record<string, unknown> = {}) {
@@ -170,7 +171,18 @@ test('has a secret, seldom and only with nothing else to do', () => {
   expect(nextAct(0.005, RESTING)).toBe('secret')
   expect(nextAct(0.02, RESTING)).not.toBe('secret')
   expect(nextAct(0.005, WORKING)).toBe('type')
+  // Between the two odds: only at Christmas.
+  expect(nextAct(0.015, { ...RESTING, isChristmas: true })).toBe('snowman')
+  expect(nextAct(0.015, { ...WORKING, isChristmas: true })).toBe('type')
 })
+
+for (const [day, expected] of [
+  ['2026-11-30', false], ['2026-12-01', true], ['2026-12-25', true], ['2027-01-06', true], ['2027-01-07', false], ['2027-07-06', false],
+] as const) {
+  test(`${day} is ${expected ? '' : 'not '}Christmas`, () => {
+    expect(isChristmas(new Date(`${day}T12:00:00`).getTime())).toBe(expected)
+  })
+}
 
 test('steps aside from text, also while working', () => {
   const pet = newPet()
@@ -216,10 +228,12 @@ test('/crew still plays tricks and lists what it knows', async ($, on) => {
 
   expect((await $.command.run({ ...COMMAND, args: 'fly' })).text).toBe('Crew: fly')
   expect((await $.command.run({ ...COMMAND, args: 'secret' })).text).toBe('Crew: secret')
+  expect((await $.command.run({ ...COMMAND, args: 'snowman' })).text).toBe('Crew: snowman')
   const help = (await $.command.run({ ...COMMAND, args: 'nope' })).text
   expect(help).toContain('slash')
   expect(help).toContain('fly')
   expect(help).not.toContain('secret')
+  expect(help).not.toContain('snowman')
 })
 
 for (const [name, art] of Object.entries(BODIES)) {
@@ -267,9 +281,9 @@ for (const name of PET_NAMES) {
   })
 }
 
-for (const name of PET_NAMES) {
-  test(`${name} takes its time with its secret, and is back in its place at the end`, () => {
-    const frames = film(name, 'secret')
+for (const name of PET_NAMES) for (const act of ['secret', 'snowman'] as const) {
+  test(`${name} takes its time with its ${act}, and is back in its place at the end`, () => {
+    const frames = film(name, act)
     expect(frames.length).toBeGreaterThan(150)
     expect(new Set(frames).size).toBeGreaterThan(40)
     expect([...new Set(frames.join('').replace(/[.\n]/g, ''))].filter(color => !(color in PALETTE))).toEqual([])
@@ -277,6 +291,11 @@ for (const name of PET_NAMES) {
     expect(columns.filter(x => x >= 12 && x < 12 + SPRITE_WIDTH).length).toBeGreaterThan(60)
   })
 }
+
+test('every pet builds the same snowman and ends it its own way', () => {
+  const endings = PET_NAMES.map(name => film(name, 'snowman').slice(92, 176).join())
+  expect(new Set(endings).size).toBe(PET_NAMES.length)
+})
 
 for (const [command, output, verdict] of [
   ['npx vitest run', ' \u001b[2m Tests \u001b[22m \u001b[32m7 passed\u001b[39m (7)', 'pass'],

@@ -1,5 +1,6 @@
 import type { PetProps, Trick } from '../types'
 import { CHARACTERS } from './characters'
+import { playInSnow } from './snowman'
 import { SLIDE_WIDTH, SPRITE_HEIGHT, SPRITE_WIDTH } from './sprites'
 import { createStage } from './stage'
 import type { Grid } from './stage'
@@ -48,10 +49,12 @@ const LENGTH: Record<Exclude<Act, 'walk' | 'slide'>, number> = {
   full: 64,
   wait: 40,
   secret: 190,
+  snowman: 200,
 }
 
 /** Per choice of what to do next while idle: now and then, and never on demand. */
 const SECRET_ODDS = 0.01
+const SNOWMAN_ODDS = 0.02
 
 /** Acts he leaves to step aside from text; a short trick is played out where he stands. */
 const SETTLED: readonly Act[] = ['idle', 'sleep', 'type', 'coffee', 'full', 'wait']
@@ -115,6 +118,7 @@ function choose (pet: Pet, props: PetProps): Act {
   if (props.isWorking) return pet.act === 'type' && pet.random() < 0.35 ? 'coffee' : 'type'
   if (pet.quiet > SLEEP_AFTER) return 'sleep'
   if (pet.act === 'idle' && pet.random() < SECRET_ODDS) return 'secret'
+  if (props.isChristmas && pet.act === 'idle' && pet.random() < SNOWMAN_ODDS) return 'snowman'
   if (props.isCrowded && pet.act !== 'full' && pet.random() < 0.6) return 'full'
   // With no cue nothing has happened yet, so nobody is waiting for you.
   if (props.cue !== null && pet.quiet > WAIT_AFTER && pet.act !== 'wait' && pet.random() < 0.6) return 'wait'
@@ -158,6 +162,8 @@ export function poke (pet: Pet, columns: number) {
 /** One frame, as pixels: `rows` cells high, so twice as many pixels. */
 export function draw (pet: Pet, props: PetProps, columns: number, rows: number): Grid {
   const { grid, stage } = createStage(pet, props.isWorktree, columns, rows * 2)
-  CHARACTERS[props.pet](stage)
+  const character = CHARACTERS[props.pet]
+  if (pet.act === 'snowman') playInSnow(stage, props.pet, character)
+  else character(stage)
   return grid
 }

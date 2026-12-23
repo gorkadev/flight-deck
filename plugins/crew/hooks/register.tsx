@@ -4,6 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Cue, PetName, Trick } from '../types'
 import { PET_NAMES } from './characters'
 import { REGION_COLUMNS, REGION_ROWS } from './pet'
+import { isChristmas } from './season'
 import { verdictOf } from './verdict'
 
 const TRICKS: readonly Trick[] = [
@@ -11,6 +12,8 @@ const TRICKS: readonly Trick[] = [
   'pass', 'full', 'wait',
 ]
 const LONG_TURN_MS = 20_000
+/** Not in the list of tricks: they would not be much of a secret. */
+const SECRETS: readonly Trick[] = ['secret', 'snowman']
 const MIN_COLUMNS = 16
 /** Percent of the context window from which there is little left. */
 const CROWDED_AT = 75
@@ -63,8 +66,7 @@ export const register: Register = on => {
       return { text: isKept ? `Crew: ${picked}` : `Crew: ${picked}, for this session only (it could not be saved)` }
     }
 
-    // Not in the list of tricks: it would not be much of a secret.
-    const trick = asked === '' ? 'love' : asked === 'secret' ? asked : TRICKS.find(name => name === asked)
+    const trick = asked === '' ? 'love' : [...TRICKS, ...SECRETS].find(name => name === asked)
     if (trick === undefined) return { text: `Pets: ${PET_NAMES.join(', ')}. Tricks: ${TRICKS.join(', ')}` }
     await play($, trick)
     return { text: `Crew: ${trick}` }
@@ -105,8 +107,8 @@ export const register: Register = on => {
     const columns = Math.min(REGION_COLUMNS, e.props.floatColumns - 2)
     if (e.surface !== 'terminal' || columns < MIN_COLUMNS || e.props.floatRows < REGION_ROWS) return next(e)
 
-    const [lastCue, isLinked, isFull, name] = await Promise.all([
-      read($, cue), read($, isWorktree), read($, isCrowded), read($, pet),
+    const [lastCue, isLinked, isFull, name, now] = await Promise.all([
+      read($, cue), read($, isWorktree), read($, isCrowded), read($, pet), $.clock.now(),
     ])
     const { Box, Client } = $.ui.resolve(e)
     return (
@@ -117,7 +119,7 @@ export const register: Register = on => {
             module="./crew.tsx"
             width={columns}
             height={REGION_ROWS}
-            props={{ pet: name, isWorking: e.props.isWorking, isWorktree: isLinked, isCrowded: isFull, cue: lastCue }}
+            props={{ pet: name, isWorking: e.props.isWorking, isWorktree: isLinked, isCrowded: isFull, isChristmas: isChristmas(now), cue: lastCue }}
           />
         </Box>
       </Box>
