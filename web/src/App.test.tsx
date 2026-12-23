@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react"
+import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { MemoryRouter } from "react-router"
@@ -51,6 +51,15 @@ test("the worktree switch turns the preview into a worktree", async () => {
   await userEvent.keyboard(" ")
 
   expect(screen.getByText(/feat\/login · worktree/)).toBeTruthy()
+})
+
+test("the home page shows a branch and a worktree side by side", () => {
+  open()
+  const waypoint = within(
+    screen.getByRole("region", { name: "Know where you are" })
+  )
+  expect(waypoint.getByText(/main · original/)).toBeTruthy()
+  expect(waypoint.getByText(/feat\/login · worktree/)).toBeTruthy()
 })
 
 test("two switches flipped at once both stay on", () => {

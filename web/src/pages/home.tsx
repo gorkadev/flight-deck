@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import { Link } from "react-router"
 import { Install } from "@/components/install"
 import { Controls, Preview, useSettings } from "@/components/preview"
+import { Terminal } from "@/components/terminal"
 import { Button } from "@/components/ui/button"
 
 function Home() {
@@ -29,6 +30,20 @@ function Home() {
           </Button>
         </div>
       </div>
+      <section aria-labelledby="waypoint" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id="waypoint" className="text-sm font-semibold">
+            Know where you are
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Your branch, always in view. Worktrees turn green.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 md:gap-12">
+          <Terminal branch="main" context="20%" />
+          <Terminal branch="feat/login" isWorktree context="34%" />
+        </div>
+      </section>
     </main>
   )
 }
