@@ -161,6 +161,17 @@ test('spends its free time overwhelmed while the context is full', () => {
   expect(acts.has('full')).toBe(true)
 })
 
+test('has a secret, seldom and only with nothing else to do', () => {
+  const nextAct = (chance: number, props: PetProps) => {
+    const pet = createPet(REGION_COLUMNS, 0, () => chance)
+    run(pet, props, 40)
+    return pet.act
+  }
+  expect(nextAct(0.005, RESTING)).toBe('secret')
+  expect(nextAct(0.02, RESTING)).not.toBe('secret')
+  expect(nextAct(0.005, WORKING)).toBe('type')
+})
+
 test('steps aside from text, also while working', () => {
   const pet = newPet()
   const taken = [{ x: 18, y: 6, columns: 16, rows: 1 }]
@@ -209,9 +220,11 @@ test('/wingman still plays tricks and lists what it knows', async ($, on) => {
   await $.session.start(SESSION)
 
   expect((await $.command.run({ ...COMMAND, args: 'fly' })).text).toBe('Wingman: fly')
+  expect((await $.command.run({ ...COMMAND, args: 'secret' })).text).toBe('Wingman: secret')
   const help = (await $.command.run({ ...COMMAND, args: 'nope' })).text
   expect(help).toContain('slash')
   expect(help).toContain('fly')
+  expect(help).not.toContain('secret')
 })
 
 for (const [name, art] of Object.entries(BODIES)) {
@@ -256,6 +269,17 @@ for (const name of PET_NAMES) {
       expect(frames.every(frame => /[^.\n]/.test(frame))).toBe(true)
     }
     expect(film(name, 'idle', true)).not.toEqual(film(name, 'idle'))
+  })
+}
+
+for (const name of PET_NAMES) {
+  test(`${name} takes its time with its secret, and is back in its place at the end`, () => {
+    const frames = film(name, 'secret')
+    expect(frames.length).toBeGreaterThan(150)
+    expect(new Set(frames).size).toBeGreaterThan(40)
+    expect([...new Set(frames.join('').replace(/[.\n]/g, ''))].filter(color => !(color in PALETTE))).toEqual([])
+    const columns = frames.at(-1)!.split('\n').flatMap(row => [...row].flatMap((color, x) => (color === '.' ? [] : [x])))
+    expect(columns.filter(x => x >= 12 && x < 12 + SPRITE_WIDTH).length).toBeGreaterThan(60)
   })
 }
 

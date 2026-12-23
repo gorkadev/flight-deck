@@ -47,7 +47,11 @@ const LENGTH: Record<Exclude<Act, 'walk' | 'slide'>, number> = {
   pass: 34,
   full: 64,
   wait: 40,
+  secret: 190,
 }
+
+/** Per choice of what to do next while idle: now and then, and never on demand. */
+const SECRET_ODDS = 0.01
 
 /** Acts he leaves to step aside from text; a short trick is played out where he stands. */
 const SETTLED: readonly Act[] = ['idle', 'sleep', 'type', 'coffee', 'full', 'wait']
@@ -110,6 +114,7 @@ function lengthOf (pet: Pet) {
 function choose (pet: Pet, props: PetProps): Act {
   if (props.isWorking) return pet.act === 'type' && pet.random() < 0.35 ? 'coffee' : 'type'
   if (pet.quiet > SLEEP_AFTER) return 'sleep'
+  if (pet.act === 'idle' && pet.random() < SECRET_ODDS) return 'secret'
   if (props.isCrowded && pet.act !== 'full' && pet.random() < 0.6) return 'full'
   // With no cue nothing has happened yet, so nobody is waiting for you.
   if (props.cue !== null && pet.quiet > WAIT_AFTER && pet.act !== 'wait' && pet.random() < 0.6) return 'wait'

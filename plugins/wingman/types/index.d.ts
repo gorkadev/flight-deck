@@ -1,6 +1,6 @@
 export type Trick =
   | 'walk' | 'slide' | 'fly' | 'dance' | 'type' | 'coffee' | 'celebrate' | 'hop' | 'oops' | 'love' | 'sleep'
-  | 'pass' | 'full' | 'wait'
+  | 'pass' | 'full' | 'wait' | 'secret'
 
 export type PetName = 'penguin' | 'slash' | 'ducky'
 

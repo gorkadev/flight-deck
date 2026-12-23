@@ -1,4 +1,4 @@
-import { BANG, CUP, HEART, SLIDE_WIDTH, SPRITE_HEIGHT, STAR, Z } from './sprites'
+import { BANG, CUP, HEART, NOTE, SLIDE_WIDTH, SPRITE_HEIGHT, STAR, Z } from './sprites'
 import { besideOf, through } from './stage'
 import type { Stage } from './stage'
 import { drawBody, lookOf } from './upright'
@@ -285,6 +285,44 @@ function spin (stage: Stage) {
   }
 }
 
+const CHILD = ['....W.W', '...W.W.', 'AAAAAAA', 'AXWXWXA', 'AXXIXXA', 'AAAAAAA', '.E...E.']
+const GRANDCHILD = ['W.W', 'AAA', 'AIA', 'E.E']
+
+/** Components all the way down. */
+function unpack (stage: Stage) {
+  const { t, x, height, stamp } = stage
+  const { isOnRight } = besideOf(stage, 12)
+  const childAt = isOnRight ? x + 12 : x - 8
+  const grandchildAt = isOnRight ? childAt + 8 : childAt - 4
+  /** Out from `start`, back in from `end`. */
+  const outOf = (start: number, end: number) => Math.max(0, Math.min(1, (t - start) / 16, (end - t) / 16))
+  const child = outOf(18, 164)
+  const grandchild = outOf(44, 142)
+  const isDancing = t >= 62 && t < 124
+  const isUp = Math.floor(t / 3) % 2 === 0
+  const side = Math.floor(t / 6) % 2 === 0 ? 1 : -1
+  const sway = isDancing ? side : 0
+  const hop = (progress: number) => (progress > 0 && progress < 1 ? Math.round(Math.abs(Math.sin(progress * Math.PI * 2)) * 2) : isDancing && isUp ? 1 : 0)
+  const place = (art: readonly string[], from: number, to: number, progress: number) => {
+    stamp(art, Math.round(from + (to - from) * progress) + sway, height - art.length - hop(progress))
+  }
+
+  const isOpen = (child > 0 && child < 1) || (t >= 8 && t < 18)
+  drawBody(SLASH, isOpen ? recolored(stage, { I: t % 4 < 2 ? 'C' : 'W' }) : stage, {
+    eyes: isDancing || t >= 170 ? 'happy' : 'open',
+    gaze: [child > 0 ? (isOnRight ? 1 : -1) : 0, 1],
+    sway,
+    lift: isDancing && isUp ? 1 : 0,
+    wings: isDancing ? (isUp ? 'up' : 'out') : isOpen ? 'out' : 'down',
+    // Full again.
+    squash: t >= 166 && t < 172,
+  })
+  if (grandchild > 0) place(GRANDCHILD, childAt + 2, grandchildAt, grandchild)
+  if (child > 0) place(CHILD, x + 2, childAt, child)
+  if (isDancing) stamp(NOTE, isOnRight ? childAt + 2 : childAt + 3, 5 - Math.floor(t / 3) % 5)
+  if (t >= 174) stamp(HEART, x + 4, topOf(stage) - 1 - Math.floor((t - 174) / 6))
+}
+
 export function drawSlash (stage: Stage) {
   switch (stage.act) {
     case 'type': return build(stage)
@@ -301,6 +339,7 @@ export function drawSlash (stage: Stage) {
     case 'pass': return check(stage)
     case 'full': return overflow(stage)
     case 'wait': return spin(stage)
+    case 'secret': return unpack(stage)
     default: return drawBody(SLASH, stage, lookOf(stage))
   }
 }

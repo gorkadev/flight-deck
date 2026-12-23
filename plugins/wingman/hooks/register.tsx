@@ -63,7 +63,8 @@ export const register: Register = on => {
       return { text: isKept ? `Wingman: ${picked}` : `Wingman: ${picked}, for this session only (it could not be saved)` }
     }
 
-    const trick = asked === '' ? 'love' : TRICKS.find(name => name === asked)
+    // Not in the list of tricks: it would not be much of a secret.
+    const trick = asked === '' ? 'love' : asked === 'secret' ? asked : TRICKS.find(name => name === asked)
     if (trick === undefined) return { text: `Pets: ${PET_NAMES.join(', ')}. Tricks: ${TRICKS.join(', ')}` }
     await play($, trick)
     return { text: `Wingman: ${trick}` }

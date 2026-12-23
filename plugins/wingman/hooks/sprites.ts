@@ -21,6 +21,8 @@ export const PALETTE: Record<string, string> = {
   U: '#ffd83d', // rubber
   V: '#eda71c', // rubber in shade
   J: '#ff7424', // rubber beak
+  F: '#cfc4ff', // ghost
+  T: '#9d8bef', // ghost in shade
   A: '#a1a1aa', // card edge, arms
   Q: '#52525b', // blueprint, skeleton, track
 }

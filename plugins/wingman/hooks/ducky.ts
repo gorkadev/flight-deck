@@ -1,5 +1,5 @@
 import { BANG, CHECK, HEART, NOTE, SLIDE_WIDTH, SPRITE_WIDTH, STAR, Z } from './sprites'
-import { besideOf } from './stage'
+import { besideOf, through } from './stage'
 import type { Stage } from './stage'
 
 /**
@@ -227,6 +227,47 @@ function judge (stage: Stage) {
   for (let i = 0; i < Math.floor(t / 8) % 4; i++) dot(left + i * 2, 9, 'S')
 }
 
+const UFO = [
+  '......CCCCC......',
+  '.....CWCCCCC.....',
+  '..MMLLLLLLLLLMM..',
+  '.LLLLLLLLLLLLLLL.',
+  '..MGMMGMMMGMMGM..',
+]
+/** They kept something, and gave it something. */
+const FEELERS = ['...N...N...', '....N.N....']
+
+/** Taken, studied and returned. It has no comment. */
+function getAbducted (stage: Stage) {
+  const { t, x, columns, height, dot, stamp } = stage
+  const over = x - 3
+  const glide = (from: number, to: number, start: number, frames: number) =>
+    Math.round(from + (to - from) * Math.min(1, Math.max(0, (t - start) / frames)))
+  const isTaken = t >= 70 && t < 135
+  const isBeaming = (t >= 34 && t < 70) || (t >= 135 && t < 146)
+
+  if (isBeaming) {
+    for (let y = UFO.length; y < height; y++) {
+      const spread = Math.floor((y - UFO.length) / 4)
+      for (let i = 3 - spread; i <= 13 + spread; i++) if ((i + y + t) % 3 === 0) dot(over + i, y, 'G')
+    }
+  }
+  if (!isTaken) {
+    const lift = t < 70 ? glide(0, 12, 38, 32) : glide(12, 0, 135, 8)
+    // Whatever is inside the ship is out of sight.
+    const outside = through(stage, (px, py, color) => { if (!isBeaming || py >= UFO.length) dot(px, py, color) })
+    const isBack = t >= 135
+    drawDuck(outside, {
+      head: t < 14 ? 'open' : isBack && t % 24 > 18 ? 'squint' : 'stare', lift, hat: isBack ? FEELERS : undefined, isSquashed: t >= 143 && t < 147,
+    })
+  }
+
+  const lights = UFO.map(line => (Math.floor(t / 3) % 2 === 0 ? line : line.replace(/G/g, 'R')))
+  if (t < 70) stamp(lights, glide(-UFO[0]!.length, over, 8, 18), 0)
+  else if (t < 92) stamp(lights, glide(over, columns + 1, 72, 14), 0)
+  else if (t >= 112) stamp(lights, glide(columns + 1, over, 112, 16), glide(0, -UFO.length, 148, 6))
+}
+
 export function drawDucky (stage: Stage) {
   const { act, t, stamp } = stage
 
@@ -248,6 +289,7 @@ export function drawDucky (stage: Stage) {
     case 'pass': return gloat(stage)
     case 'full': return flood(stage)
     case 'wait': return judge(stage)
+    case 'secret': return getAbducted(stage)
     case 'dance': {
       const isTurned = Math.floor(t / 4) % 2 === 0
       const isUp = Math.floor(t / 2) % 2 === 0
