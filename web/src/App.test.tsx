@@ -5,13 +5,15 @@ import { MemoryRouter } from "react-router"
 import { beforeEach, expect, test, vi } from "vitest"
 import { ThemeProvider } from "@/components/theme-provider"
 import { App } from "./App"
+import readme from "../../README.md?raw"
+import { MODS, promptFor } from "@/lib/install-prompt"
 import { areSecretsVisible } from "@/lib/secrets"
 
 const agent = createAgent()
 
 beforeEach(() => {
   localStorage.clear()
-  localStorage.setItem("secrets", "off")
+  localStorage.setItem("flight-deck:secrets", "off")
 })
 
 function open(path = "/") {
@@ -147,4 +149,8 @@ test("shows the prompt when the clipboard is out of reach", async () => {
   await user.click(screen.getByRole("button", { name: "Copy install prompt" }))
 
   expect(await screen.findByText(/claude plugin install/)).toBeTruthy()
+})
+
+test("the readme has the same prompt", () => {
+  expect(readme).toContain(promptFor(MODS))
 })
