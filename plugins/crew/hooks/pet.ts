@@ -46,8 +46,9 @@ export const SLEEP_AFTER = 1800
 /** A minute after Claude is done, it is your turn, and he lets you know. */
 export const WAIT_AFTER = 600
 
-/** Pixels he sinks to leave two rows of him. */
-const DUCK_DEPTH = 8
+/** Pixels left of him when ducked, whoever he is: two rows. */
+const PEEK = 4
+const DUCK_DEPTH = SPRITE_HEIGHT - PEEK
 const DUCK_STEP = 2
 /** Long enough for text that is only passing by. */
 const DUCK_AFTER = 20
@@ -254,7 +255,10 @@ export function draw (pet: Pet, props: PetProps, columns: number, rows: number):
   if (pet.act === 'snowman') playInSnow(stage, props.pet, character)
   else character(stage)
   if (pet.depth === 0) return grid
-  // He sinks behind the prompt: what goes past the last row is not seen.
-  const above: Grid = Array.from({ length: pet.depth }, () => Array<string | undefined>(columns).fill(undefined))
-  return [...above, ...grid.slice(0, -pet.depth)]
+  // He sinks behind the prompt: what goes past the last row is not seen. Not all are as tall, nor keep
+  // still, so how far is counted from the top of what is drawn.
+  const height = grid.length - grid.findIndex(row => row.some(pixel => pixel !== undefined))
+  const sunk = Math.max(0, Math.round((height - PEEK) * pet.depth / DUCK_DEPTH))
+  const above: Grid = Array.from({ length: sunk }, () => Array<string | undefined>(columns).fill(undefined))
+  return [...above, ...grid.slice(0, grid.length - sunk)]
 }

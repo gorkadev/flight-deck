@@ -210,6 +210,9 @@ function unmask (stage: Stage) {
 
 export function drawBoo (stage: Stage) {
   const { act, t, x, height, stamp } = stage
+  const glance = ([-1, 0, 1, 0] as const)[Math.floor(t / 10) % 4]!
+  // Its eyes are low for peeking out, so it raises them.
+  if (stage.isDucked) return void drawGhost(stage, { gaze: [glance, -2] })
 
   switch (act) {
     case 'walk': return glide(stage)
@@ -257,7 +260,6 @@ export function drawBoo (stage: Stage) {
       return
     }
     default: {
-      const glance = ([-1, 0, 1, 0] as const)[Math.floor(t / 10) % 4]!
       drawGhost(stage, { eyes: t % 23 === 11 || t % 23 === 12 ? 'shut' : 'open', gaze: [glance, 0], isFaint: t >= 32 && t < 36 })
     }
   }

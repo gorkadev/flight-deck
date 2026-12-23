@@ -14,6 +14,8 @@ export type Stage = {
   isFacingLeft: boolean
   /** On its way somewhere, in a walk or a slide, or carried there. */
   isMoving: boolean
+  /** Only the top of the character will show. */
+  isDucked: boolean
   isWorktree: boolean
   columns: number
   height: number
@@ -50,5 +52,5 @@ export function createStage (pet: Pet, isWorktree: boolean, columns: number, hei
     if (row !== undefined && x >= 0 && x < columns) row[Math.round(x)] = color
   }
   const { act, t, x, isFacingLeft } = pet
-  return { grid, stage: { act, t, x, isFacingLeft, isMoving: pet.isHeld || pet.x !== pet.to, isWorktree, columns, height, dot, stamp: stampWith(dot) } }
+  return { grid, stage: { act, t, x, isFacingLeft, isMoving: pet.isHeld || pet.x !== pet.to, isDucked: pet.depth > 0, isWorktree, columns, height, dot, stamp: stampWith(dot) } }
 }

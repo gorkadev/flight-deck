@@ -251,6 +251,26 @@ test('ducks when he covers text and has nowhere to go, and comes back once it is
   expect(pet.act).toBe('type')
 })
 
+for (const pet of PET_NAMES) {
+  for (const isWorktree of [false, true]) {
+    test(`${pet} ducks as low as any other${isWorktree ? ', hard hat and all' : ''}`, () => {
+      const props = { ...RESTING, pet, isWorktree }
+      const ducked = newPet()
+      press(ducked, REGION_COLUMNS)
+      run(ducked, props, 20)
+      const heights = new Set<number>()
+      for (const act of ['idle', 'walk'] as const) {
+        start(ducked, act, REGION_COLUMNS)
+        for (ducked.t = 0; ducked.t < 60; ducked.t++) {
+          const top = draw(ducked, props, REGION_COLUMNS, REGION_ROWS).findIndex(row => row.some(pixel => pixel !== undefined))
+          heights.add(REGION_ROWS * 2 - top)
+        }
+      }
+      expect([...heights]).toEqual([4])
+    })
+  }
+}
+
 test('a long trick does not keep him over text', () => {
   const pet = newPet()
   start(pet, 'snowman', REGION_COLUMNS)

@@ -324,6 +324,8 @@ function unpack (stage: Stage) {
 }
 
 export function drawSlash (stage: Stage) {
+  // Antennae folded: they would be all there is to see.
+  if (stage.isDucked) return drawBody({ ...SLASH, hat: [] }, stage, lookOf({ ...stage, act: 'idle' }))
   switch (stage.act) {
     case 'type': return build(stage)
     case 'coffee': return refill(stage)
