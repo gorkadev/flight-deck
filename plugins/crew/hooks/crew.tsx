@@ -2,7 +2,7 @@ import type { ClientModule, ClientSurface, RenderNode } from 'claude-code'
 
 import type { PetProps } from '../types'
 import { createPet, draw, FRAME_MS, poke, REGION_COLUMNS, REGION_ROWS, step } from './pet'
-import type { Pet, Taken } from './pet'
+import type { Pet } from './pet'
 import type { Grid } from './stage'
 import { PALETTE } from './sprites'
 
@@ -12,18 +12,23 @@ const lives = new WeakMap<object, Live>()
 
 type Run = { text: string; color?: string; backgroundColor?: string }
 
-/** Two pixels to a cell; a cell something else is written in stays empty, so he never hides text. */
-export function toRuns (grid: Grid, taken: readonly Taken[]): Run[][] {
+/** The text beneath shows through a plain space, and not through this one. */
+const OPAQUE = '\u00a0'
+
+/** Two pixels to a cell. He covers the text beneath, his gaps and a cell of air at each side included. */
+export function toRuns (grid: Grid): Run[][] {
   const lines: Run[][] = []
   for (let y = 0; y < grid.length; y += 2) {
     const runs: Run[] = []
+    const isDrawn = (x: number) => (grid[y]![x] ?? grid[y + 1]![x]) !== undefined
     grid[y]!.forEach((upper, x) => {
-      const isTaken = taken.some(r => x >= r.x && x < r.x + r.columns && y / 2 >= r.y && y / 2 < r.y + r.rows)
-      const top = isTaken || upper === undefined ? undefined : PALETTE[upper]
-      const under = isTaken ? undefined : grid[y + 1]![x]
+      const top = upper === undefined ? undefined : PALETTE[upper]
+      const under = grid[y + 1]![x]
       const bottom = under === undefined ? undefined : PALETTE[under]
 
-      let cell: Run = { text: ' ' }
+      const isBeside = isDrawn(x - 1) || isDrawn(x + 1)
+      const isGap = isDrawn(x - 2) && isDrawn(x + 2)
+      let cell: Run = { text: isBeside || isGap ? OPAQUE : ' ' }
       if (top !== undefined && top === bottom) cell = { text: '█', color: top }
       else if (top !== undefined) cell = { text: '▀', color: top, backgroundColor: bottom }
       else if (bottom !== undefined) cell = { text: '▄', color: bottom }
@@ -43,7 +48,7 @@ function sizeOf (surface: ClientSurface<number>) {
 
 function frameOf (live: Live, surface: ClientSurface<number>) {
   const { columns, rows } = sizeOf(surface)
-  return toRuns(draw(live.pet, live.props, columns, rows), surface.beneath)
+  return toRuns(draw(live.pet, live.props, columns, rows))
 }
 
 function begin (props: PetProps, surface: ClientSurface<number>): Live {

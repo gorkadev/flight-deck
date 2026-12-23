@@ -94,8 +94,9 @@ They all react to the same things, each in its own way:
 | You click it | shows off |
 | You are in a git worktree | wears a hard hat |
 
-It takes no rows from the session and never covers text: it steps aside, or stays behind it. It rests
-while the window is out of focus and holds still if you asked for reduced motion.
+It takes no rows from the session. When there is text where it stands, it steps aside if there is room,
+and covers it if there is not. It rests while the window is out of focus and holds still if you asked
+for reduced motion.
 
 Ask for a trick with `/crew <trick>`: `walk`, `slide`, `fly`, `dance`, `type`, `coffee`,
 `celebrate`, `hop`, `oops`, `love`, `sleep`, `pass`, `full` or `wait`. It never calls the model.

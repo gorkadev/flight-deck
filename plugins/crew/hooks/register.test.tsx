@@ -180,16 +180,11 @@ test('steps aside from text, also while working', () => {
   expect(pet.act).toBe('type')
 })
 
-test('never paints over text he cannot avoid', () => {
-  const pet = newPet()
-  const taken = [{ x: 0, y: 5, columns: REGION_COLUMNS, rows: 1 }]
-  start(pet, 'celebrate', REGION_COLUMNS)
-  run(pet, RESTING, 10, taken)
-
-  const lines = toRuns(draw(pet, RESTING, REGION_COLUMNS, REGION_ROWS), taken).map(l => l.map(r => r.text).join(''))
-  expect(lines[5]!.trim()).toBe('')
-  expect(lines[4]!.trim()).not.toBe('')
-  expect(lines.every(line => line.length === REGION_COLUMNS)).toBe(true)
+test('covers the text he cannot avoid, and lets none through his gaps', () => {
+  const row = (art: string) => [...art].map(pixel => (pixel === '.' ? undefined : pixel))
+  const drawn = toRuns([row('...W..W....W..'), row('...W..W....W..')]).map(line => line.map(run => run.text).join(''))
+  // A plain space is see-through, a no-break space is not.
+  expect(drawn).toEqual(['  _█__█_  _█_ '.replaceAll('_', '\u00a0')])
 })
 
 test('starts with the penguin, and with the pet picked last after that', async ($, on) => {
