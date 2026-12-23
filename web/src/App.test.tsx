@@ -2,11 +2,17 @@ import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { MemoryRouter } from "react-router"
-import { expect, test } from "vitest"
+import { beforeEach, expect, test } from "vitest"
 import { ThemeProvider } from "@/components/theme-provider"
 import { App } from "./App"
+import { areSecretsVisible } from "@/lib/secrets"
 
 const agent = createAgent()
+
+beforeEach(() => {
+  localStorage.clear()
+  localStorage.setItem("secrets", "off")
+})
 
 function open(path = "/") {
   render(
@@ -70,6 +76,19 @@ test("the pet can be changed, and one is always picked", async () => {
   expect(slash.getAttribute("aria-pressed")).toBe("true")
   await userEvent.click(slash)
   expect(slash.getAttribute("aria-pressed")).toBe("true")
+})
+
+test.each([
+  ["on", 16],
+  ["off", 15],
+])("?secrets=%s is remembered and leaves the address", (choice, tiles) => {
+  window.history.replaceState(null, "", `/?secrets=${choice}`)
+  expect(areSecretsVisible()).toBe(choice === "on")
+  expect(window.location.search).toBe("")
+  expect(areSecretsVisible()).toBe(choice === "on")
+
+  open("/playground")
+  expect(screen.getAllByRole("button", { name: /^Play / })).toHaveLength(tiles)
 })
 
 test("the tricks are one link away from the home page", async () => {

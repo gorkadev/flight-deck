@@ -3,8 +3,11 @@ import type { Act } from "@wingman/pet"
 import { Pet } from "@/components/pet"
 import { Controls, Preview, useSettings } from "@/components/preview"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
-const TRICKS: readonly { act: Act; when: string }[] = [
+type Trick = { act: Act; when: string }
+
+const TRICKS: readonly Trick[] = [
   { act: "type", when: "Claude is working" },
   { act: "coffee", when: "On a long task" },
   { act: "celebrate", when: "A long turn lands" },
@@ -22,7 +25,10 @@ const TRICKS: readonly { act: Act; when: string }[] = [
   { act: "idle", when: "Watching you" },
 ]
 
-function Playground() {
+const SECRET: Trick = { act: "secret", when: "Only you see this" }
+
+function Playground({ hasSecrets }: { hasSecrets: boolean }) {
+  const tricks = hasSecrets ? [...TRICKS, SECRET] : TRICKS
   const [settings, setSettings] = useSettings()
   const [current, setCurrent] = useState<Act>("idle")
   const [request, setRequest] = useState<{ id: number; act: Act }>()
@@ -35,8 +41,14 @@ function Playground() {
         <Preview settings={settings} request={request} onAct={setCurrent} />
       </div>
       <ul className="row-span-2 grid auto-rows-fr grid-cols-2 gap-px border bg-border sm:grid-cols-4">
-        {TRICKS.map(({ act, when }) => (
-          <li key={act} className="bg-background last:col-span-2">
+        {tricks.map(({ act, when }) => (
+          <li
+            key={act}
+            className={cn(
+              "bg-background",
+              tricks.length % 2 === 1 && "last:col-span-2"
+            )}
+          >
             <Button
               variant={current === act ? "secondary" : "ghost"}
               aria-label={`Play ${act}`}
