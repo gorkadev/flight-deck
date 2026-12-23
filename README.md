@@ -74,6 +74,8 @@ A pixel-art pet that stands right above the prompt. Pick yours, and it is rememb
   border when something fails and sleeps as a skeleton.
 - `/wingman ducky`: a rubber duck. No legs, no wings, no intention of helping: it listens to your bug
   while Claude works, bathes in your coffee and stares at you.
+- `/wingman boo`: the ghost of deleted code. It eats dead code, coffee goes right through it, and it is
+  the only one that can really fly.
 
 They all react to the same things, each in its own way:
 

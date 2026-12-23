@@ -2,7 +2,7 @@ export type Trick =
   | 'walk' | 'slide' | 'fly' | 'dance' | 'type' | 'coffee' | 'celebrate' | 'hop' | 'oops' | 'love' | 'sleep'
   | 'pass' | 'full' | 'wait' | 'secret'
 
-export type PetName = 'penguin' | 'slash' | 'ducky'
+export type PetName = 'penguin' | 'slash' | 'ducky' | 'boo'
 
 /** One thing that just happened; a new `id` is what makes the pet react. */
 export type Cue = { id: number; trick: Trick }

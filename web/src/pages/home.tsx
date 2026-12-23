@@ -9,7 +9,7 @@ function Home() {
   const [settings, setSettings] = useSettings()
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-7 px-5 pt-4 pb-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-7 px-5 pt-4 pb-6">
       <title>flight-deck</title>
       <div className="flex flex-col gap-1.5">
         <h1 className="text-lg font-semibold">Mods for Claude Code</h1>

@@ -1,4 +1,5 @@
 import type { PetName } from '../types'
+import { drawBoo } from './boo'
 import { drawDucky } from './ducky'
 import { drawPenguin, PENGUIN } from './penguin'
 import { drawSlash, SLASH } from './slash'
@@ -17,6 +18,7 @@ export const CHARACTERS: Record<PetName, Character> = {
   penguin: drawPenguin,
   slash: drawSlash,
   ducky: drawDucky,
+  boo: drawBoo,
 }
 
 export const PET_NAMES = Object.keys(CHARACTERS) as PetName[]

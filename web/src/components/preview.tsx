@@ -100,7 +100,7 @@ function Controls({ settings, onChange, className }: ControlsProps) {
           <ToggleGroupItem
             key={name}
             value={name}
-            className="h-auto flex-1 flex-col gap-1 py-2 sm:h-14 sm:flex-row sm:py-0"
+            className="h-auto flex-1 flex-col gap-1 py-2"
           >
             <span className="-mx-5 w-24 shrink-0" aria-hidden="true">
               <Pet name={name} loop="idle" />
