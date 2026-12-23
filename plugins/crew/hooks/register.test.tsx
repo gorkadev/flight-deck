@@ -7,7 +7,7 @@ import { createPet, draw, REGION_COLUMNS, REGION_ROWS, start, step } from './pet
 import type { Act, Taken } from './pet'
 import { PALETTE, SLIDE_WIDTH, SPRITE_WIDTH } from './sprites'
 import { verdictOf } from './verdict'
-import { toRuns } from './wingman'
+import { toRuns } from './crew'
 
 const PROPS = {
   maxColumns: 40,
@@ -17,10 +17,10 @@ const PROPS = {
   view: {},
 } as const
 
-const SITE = { plugin: 'wingman', surface: 'terminal', component: 'BesidePrompt', props: PROPS } as const
+const SITE = { plugin: 'crew', surface: 'terminal', component: 'BesidePrompt', props: PROPS } as const
 
 const COMMAND = {
-  command: 'wingman',
+  command: 'crew',
   origin: { kind: 'composer' },
   presentation: { isFullscreen: true, columns: 120 },
 } as const
@@ -204,7 +204,7 @@ test('starts with the penguin, and with the pet picked last after that', async (
   await ui.unmount()
 })
 
-test('/wingman swaps the pet and remembers it', async ($, on) => {
+test('/crew swaps the pet and remembers it', async ($, on) => {
   const { store } = world(on)
   await $.session.start(SESSION)
   await $.command.run({ ...COMMAND, args: 'slash' })
@@ -215,12 +215,12 @@ test('/wingman swaps the pet and remembers it', async ($, on) => {
   expect(store).toEqual({ pet: 'slash' })
 })
 
-test('/wingman still plays tricks and lists what it knows', async ($, on) => {
+test('/crew still plays tricks and lists what it knows', async ($, on) => {
   world(on)
   await $.session.start(SESSION)
 
-  expect((await $.command.run({ ...COMMAND, args: 'fly' })).text).toBe('Wingman: fly')
-  expect((await $.command.run({ ...COMMAND, args: 'secret' })).text).toBe('Wingman: secret')
+  expect((await $.command.run({ ...COMMAND, args: 'fly' })).text).toBe('Crew: fly')
+  expect((await $.command.run({ ...COMMAND, args: 'secret' })).text).toBe('Crew: secret')
   const help = (await $.command.run({ ...COMMAND, args: 'nope' })).text
   expect(help).toContain('slash')
   expect(help).toContain('fly')

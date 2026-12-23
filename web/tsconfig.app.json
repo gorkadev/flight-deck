@@ -24,7 +24,7 @@
     "noFallthroughCasesInSwitch": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@wingman/*": ["../plugins/wingman/hooks/*"]
+      "@crew/*": ["../plugins/crew/hooks/*"]
     }
   },
   "include": ["src"]

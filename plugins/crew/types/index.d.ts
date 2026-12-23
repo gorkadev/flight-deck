@@ -11,6 +11,6 @@ export type PetProps = { pet: PetName; isWorking: boolean; isWorktree: boolean; 
 
 declare module 'claude-code' {
   interface PluginState {
-    'wingman': { cue: Cue | null; isWorktree: boolean; isCrowded: boolean; pet: PetName }
+    'crew': { cue: Cue | null; isWorktree: boolean; isCrowded: boolean; pet: PetName }
   }
 }

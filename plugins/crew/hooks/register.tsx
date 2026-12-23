@@ -15,10 +15,10 @@ const MIN_COLUMNS = 16
 /** Percent of the context window from which there is little left. */
 const CROWDED_AT = 75
 
-const cue = atom({ plugin: 'wingman', key: 'cue' } as const, null as Cue | null)
-const isWorktree = atom({ plugin: 'wingman', key: 'isWorktree' } as const, false)
-const isCrowded = atom({ plugin: 'wingman', key: 'isCrowded' } as const, false)
-const pet = atom({ plugin: 'wingman', key: 'pet' } as const, 'penguin' as PetName)
+const cue = atom({ plugin: 'crew', key: 'cue' } as const, null as Cue | null)
+const isWorktree = atom({ plugin: 'crew', key: 'isWorktree' } as const, false)
+const isCrowded = atom({ plugin: 'crew', key: 'isCrowded' } as const, false)
+const pet = atom({ plugin: 'crew', key: 'pet' } as const, 'penguin' as PetName)
 
 async function play ($: EngineInterface, trick: Trick) {
   await update($, cue, last => ({ id: (last?.id ?? 0) + 1, trick }))
@@ -45,7 +45,7 @@ async function checkWorktree ($: EngineInterface) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
-      name: 'wingman',
+      name: 'crew',
       description: `Pick your pet (${PET_NAMES.join(', ')}) or ask for a trick (${TRICKS.join(', ')})`,
       argumentHint: '[pet | trick]',
     })
@@ -53,21 +53,21 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('command.run', { command: 'wingman' }, async ($, e) => {
+  on('command.run', { command: 'crew' }, async ($, e) => {
     const asked = e.args.trim().toLowerCase()
     const picked = petNamed(asked)
     if (picked !== undefined) {
       await update($, pet, () => picked)
       await play($, 'hop')
       const isKept = await $.store.set('pet', picked).then(() => true, () => false)
-      return { text: isKept ? `Wingman: ${picked}` : `Wingman: ${picked}, for this session only (it could not be saved)` }
+      return { text: isKept ? `Crew: ${picked}` : `Crew: ${picked}, for this session only (it could not be saved)` }
     }
 
     // Not in the list of tricks: it would not be much of a secret.
     const trick = asked === '' ? 'love' : asked === 'secret' ? asked : TRICKS.find(name => name === asked)
     if (trick === undefined) return { text: `Pets: ${PET_NAMES.join(', ')}. Tricks: ${TRICKS.join(', ')}` }
     await play($, trick)
-    return { text: `Wingman: ${trick}` }
+    return { text: `Crew: ${trick}` }
   })
 
   on('tool.call', async ($, e, next) => {
@@ -114,7 +114,7 @@ export const register: Register = on => {
         <Box position="absolute" anchor="above" right={1}>
           <Client
             key="pet"
-            module="./wingman.tsx"
+            module="./crew.tsx"
             width={columns}
             height={REGION_ROWS}
             props={{ pet: name, isWorking: e.props.isWorking, isWorktree: isLinked, isCrowded: isFull, cue: lastCue }}

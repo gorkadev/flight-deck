@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { Act } from "@wingman/pet"
+import type { Act } from "@crew/pet"
 import { Pet } from "@/components/pet"
 import { Controls, Preview, useSettings } from "@/components/preview"
 import { Button } from "@/components/ui/button"

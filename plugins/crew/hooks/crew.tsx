@@ -67,7 +67,7 @@ function begin (props: PetProps, surface: ClientSurface<number>): Live {
   return live
 }
 
-const Wingman: ClientModule<PetProps, number> = (props, surface) => {
+const Crew: ClientModule<PetProps, number> = (props, surface) => {
   const live = lives.get(surface) ?? begin(props, surface)
   live.props = props
 
@@ -82,4 +82,4 @@ const Wingman: ClientModule<PetProps, number> = (props, surface) => {
   return <Box flexDirection="column">{children}</Box>
 }
 
-export default Wingman
+export default Crew

@@ -8,10 +8,10 @@ import {
   REGION_ROWS,
   start,
   step,
-} from "@wingman/pet"
-import type { Act } from "@wingman/pet"
-import type { PetName } from "@wingman/../types"
-import { PALETTE, SPRITE_WIDTH } from "@wingman/sprites"
+} from "@crew/pet"
+import type { Act } from "@crew/pet"
+import type { PetName } from "@crew/../types"
+import { PALETTE, SPRITE_WIDTH } from "@crew/sprites"
 import { cn } from "@/lib/utils"
 
 type PetProps = {

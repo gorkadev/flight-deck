@@ -10,7 +10,7 @@ export default defineConfig({
     alias: {
       "@": resolve(import.meta.dirname, "./src"),
       // The page runs the mod's own animation code, not a copy.
-      "@wingman": resolve(import.meta.dirname, "../plugins/wingman/hooks"),
+      "@crew": resolve(import.meta.dirname, "../plugins/crew/hooks"),
     },
   },
   server: { fs: { allow: [".."] } },

@@ -115,20 +115,20 @@ test("copies a prompt that installs only the picked mods", async () => {
   await user.click(copy)
   const both = await navigator.clipboard.readText()
   expect(both).toContain("claude plugin marketplace add gorkadev/flight-deck")
-  expect(both).toContain("claude plugin install wingman@flight-deck")
+  expect(both).toContain("claude plugin install crew@flight-deck")
   expect(both).toContain("claude plugin install waypoint@flight-deck")
   expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy()
 
-  await user.click(screen.getByRole("checkbox", { name: "wingman" }))
+  await user.click(screen.getByRole("checkbox", { name: "crew" }))
   await user.click(screen.getByRole("button", { name: "Copy install prompt" }))
   const one = await navigator.clipboard.readText()
-  expect(one).not.toContain("wingman")
+  expect(one).not.toContain("crew")
   expect(one).toContain("claude plugin install waypoint@flight-deck")
 })
 
 test("there is nothing to copy with no mod picked", async () => {
   open()
-  for (const name of ["wingman", "waypoint"]) {
+  for (const name of ["crew", "waypoint"]) {
     await userEvent.click(screen.getByRole("checkbox", { name }))
   }
   expect(

@@ -7,9 +7,9 @@ import {
   PauseIcon,
 } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
-import { PET_NAMES } from "@wingman/characters"
-import type { Act } from "@wingman/pet"
-import type { PetName } from "@wingman/../types"
+import { PET_NAMES } from "@crew/characters"
+import type { Act } from "@crew/pet"
+import type { PetName } from "@crew/../types"
 import { Pet } from "@/components/pet"
 import { Terminal } from "@/components/terminal"
 import {

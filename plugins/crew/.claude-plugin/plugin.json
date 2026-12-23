@@ -1,5 +1,5 @@
 {
-  "name": "wingman",
+  "name": "crew",
   "version": "0.1.0",
   "description": "A pixel-art pet that lives above the prompt, works when Claude works and celebrates when it lands.",
   "types": "./types/index.d.ts",

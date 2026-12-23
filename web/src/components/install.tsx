@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/collapsible"
 import { Field, FieldLabel } from "@/components/ui/field"
 
-const MODS = ["wingman", "waypoint"] as const
+const MODS = ["crew", "waypoint"] as const
 type Mod = (typeof MODS)[number]
 
 function promptFor(mods: readonly Mod[]) {
