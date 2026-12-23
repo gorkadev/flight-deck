@@ -1,0 +1,34 @@
+# Waypoint
+
+Know where you are before you type. Waypoint shows the current git branch above the prompt, and
+whether this is the original checkout or a linked worktree.
+
+```
+⎇ master · original
+⎇ feat/login · worktree
+⎇ abc1234 (detached) · original
+```
+
+The worktree tag turns green, so working in the wrong place is hard to miss. The row follows branch
+changes on its own and stays out of the way outside a git repository.
+
+## Where it shows
+
+The row above the prompt is drawn in the terminal and in local desktop sessions. Other surfaces do
+not draw it.
+
+## Sharing a row with context-meter
+
+Waypoint works on its own. With
+[context-meter](https://github.com/midudev/better-claude) installed, it sits on the same row
+instead of adding one of its own, whichever was installed first:
+
+```
+⎇ master · original                                    context 20%
+```
+
+When the terminal is too narrow for both, each keeps its own row.
+
+## Install
+
+See the [flight-deck readme](../../README.md#install).

@@ -11,6 +11,13 @@
       "description": "Where you are in the repository: the current git branch, and whether this is the original checkout or a worktree.",
       "version": "0.1.1",
       "category": "productivity"
+    },
+    {
+      "name": "crew",
+      "source": "./plugins/crew",
+      "description": "A pixel-art pet that lives above the prompt, works when Claude works and celebrates when it lands.",
+      "version": "0.1.0",
+      "category": "productivity"
     }
   ],
   "metadata": {
