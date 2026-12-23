@@ -1,3 +1,5 @@
+<img src="web/public/favicon.svg" alt="" width="96" height="96">
+
 # flight-deck
 
 Instruments for the [Claude Code](https://claude.com/claude-code) cockpit: small mods that keep the
