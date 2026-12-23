@@ -88,7 +88,7 @@ test("the pet can be changed, and one is always picked", async () => {
 })
 
 test.each([
-  ["on", 16],
+  ["on", 17],
   ["off", 15],
 ])("?secrets=%s is remembered and leaves the address", (choice, tiles) => {
   window.history.replaceState(null, "", `/?secrets=${choice}`)

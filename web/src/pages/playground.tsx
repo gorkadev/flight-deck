@@ -25,10 +25,13 @@ const TRICKS: readonly Trick[] = [
   { act: "idle", when: "Watching you" },
 ]
 
-const SECRET: Trick = { act: "secret", when: "Only you see this" }
+const SECRETS: readonly Trick[] = [
+  { act: "secret", when: "Only you see this" },
+  { act: "snowman", when: "At Christmas" },
+]
 
 function Playground({ hasSecrets }: { hasSecrets: boolean }) {
-  const tricks = hasSecrets ? [...TRICKS, SECRET] : TRICKS
+  const tricks = hasSecrets ? [...TRICKS, ...SECRETS] : TRICKS
   const [settings, setSettings] = useSettings()
   const [current, setCurrent] = useState<Act>("idle")
   const [request, setRequest] = useState<{ id: number; act: Act }>()
@@ -46,7 +49,9 @@ function Playground({ hasSecrets }: { hasSecrets: boolean }) {
             key={act}
             className={cn(
               "bg-background",
-              tricks.length % 2 === 1 && "last:col-span-2"
+              // The last one takes what is left of its row.
+              tricks.length % 2 === 1 && "last:col-span-2",
+              tricks.length % 4 === 1 && "sm:last:col-span-4"
             )}
           >
             <Button
