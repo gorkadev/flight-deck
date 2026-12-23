@@ -22,12 +22,14 @@ They all react to the same things, each in its own way:
 | Nothing is going on | wanders, slides, dances and tries to fly |
 | A minute goes by without your answer | gets impatient |
 | Three quiet minutes go by | falls asleep |
-| You click it | shows off |
+| You click it | ducks, with only its head out; click again and it is back |
+| You double-click it | shows off |
 | You are in a git worktree | wears a hard hat |
 
 It takes no rows from the session. When there is text where it stands, it steps aside if there is room,
-and covers it if there is not. It rests while the window is out of focus and holds still if you asked
-for reduced motion.
+and ducks after two seconds if there is not, until the text is gone. If even its head is in the way,
+`/crew hide` puts it away for the session and `/crew show` brings it back. It rests while the window
+is out of focus, and only moves to get out of the way if you asked for reduced motion.
 
 Ask for a trick with `/crew <trick>`: `walk`, `slide`, `fly`, `dance`, `type`, `coffee`,
 `celebrate`, `hop`, `oops`, `love`, `sleep`, `pass`, `full` or `wait`. It never calls the model.

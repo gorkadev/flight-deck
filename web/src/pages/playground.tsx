@@ -21,7 +21,7 @@ const TRICKS: readonly Trick[] = [
   { act: "slide", when: "In a hurry" },
   { act: "dance", when: "No reason" },
   { act: "walk", when: "Going for a stroll" },
-  { act: "love", when: "You click it" },
+  { act: "love", when: "You double-click it" },
   { act: "idle", when: "Watching you" },
 ]
 

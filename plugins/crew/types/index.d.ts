@@ -5,7 +5,14 @@ export type Trick =
 export type PetName = 'penguin' | 'slash' | 'ducky' | 'boo'
 
 /** One thing that just happened; a new `id` is what makes the pet react. */
-export type Cue = { id: number; trick: Trick }
+export type Cue = {
+  id: number
+  trick: Trick
+  /** Someone asked for it, so it is worth coming up for. */
+  isAsked?: boolean
+  /** It is what brought the pet back after `/crew hide`. */
+  isEntrance?: boolean
+}
 
 export type PetProps = {
   pet: PetName
@@ -18,6 +25,6 @@ export type PetProps = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'crew': { cue: Cue | null; isWorktree: boolean; isCrowded: boolean; pet: PetName }
+    'crew': { cue: Cue | null; isWorktree: boolean; isCrowded: boolean; isHidden: boolean; pet: PetName }
   }
 }

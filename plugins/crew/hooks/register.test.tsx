@@ -3,7 +3,7 @@ import type { On } from 'claude-code'
 
 import type { PetProps } from '../types'
 import { PET_NAMES, BODIES } from './characters'
-import { createPet, draw, REGION_COLUMNS, REGION_ROWS, start, step } from './pet'
+import { createPet, draw, press, REGION_COLUMNS, REGION_ROWS, settle, start, step } from './pet'
 import type { Act, Taken } from './pet'
 import { PALETTE, SLIDE_WIDTH, SPRITE_WIDTH } from './sprites'
 import { isChristmas } from './season'
@@ -190,6 +190,133 @@ test('steps aside from text, also while working', () => {
   run(pet, WORKING, 60, taken)
   expect(pet.x + 11).toBeLessThanOrEqual(18)
   expect(pet.act).toBe('type')
+})
+
+const EVERYWHERE: Taken[] = [{ x: 0, y: 0, columns: REGION_COLUMNS, rows: REGION_ROWS }]
+/** Rows of pixels with something in them. */
+const heightOf = (pet: ReturnType<typeof newPet>) =>
+  draw(pet, RESTING, REGION_COLUMNS, REGION_ROWS).filter(row => row.some(pixel => pixel !== undefined)).length
+
+for (const isStill of [false, true]) {
+  test(`a click ducks him until the next one${isStill ? ', also with less motion' : ''}`, () => {
+    const pet = newPet()
+    const wait = (frames: number, props = RESTING) => {
+      if (!isStill) return run(pet, props, frames)
+      for (let i = 0; i < frames; i++) settle(pet, REGION_COLUMNS, REGION_ROWS, [], true)
+    }
+    const standing = heightOf(pet)
+    press(pet, REGION_COLUMNS)
+    wait(20)
+    expect(heightOf(pet)).toBe(4)
+    // Nothing that happens in the session brings him up.
+    wait(300, { ...WORKING, cue: { id: 1, trick: 'celebrate' } })
+    expect(heightOf(pet)).toBe(4)
+
+    press(pet, REGION_COLUMNS)
+    wait(20)
+    expect(pet.isDown).toBe(false)
+    expect(heightOf(pet)).toBeGreaterThan(standing - 3)
+  })
+}
+
+test('a double click makes him show off, standing or ducked', () => {
+  const pet = newPet()
+  for (const isDown of [false, true]) {
+    if (isDown) {
+      press(pet, REGION_COLUMNS)
+      run(pet, RESTING, 20)
+      expect(pet.isDown).toBe(true)
+    }
+    press(pet, REGION_COLUMNS)
+    run(pet, RESTING, 1)
+    press(pet, REGION_COLUMNS)
+    expect(pet.act).toBe('fly')
+    run(pet, RESTING, 10)
+    expect(pet.act).toBe('fly')
+    expect(pet.isDown).toBe(false)
+    run(pet, RESTING, 60)
+  }
+})
+
+test('ducks when he covers text and has nowhere to go, and comes back once it is gone', () => {
+  const pet = newPet()
+  run(pet, WORKING, 10, EVERYWHERE)
+  expect(pet.isDown).toBe(false)
+  run(pet, WORKING, 30, EVERYWHERE)
+  expect(heightOf(pet)).toBe(4)
+  run(pet, WORKING, 3)
+  expect(pet.isDown).toBe(true)
+  run(pet, WORKING, 30)
+  expect(pet.isDown).toBe(false)
+  expect(pet.act).toBe('type')
+})
+
+test('a long trick does not keep him over text', () => {
+  const pet = newPet()
+  start(pet, 'snowman', REGION_COLUMNS)
+  run(pet, RESTING, 30, EVERYWHERE)
+  expect(pet.isDown).toBe(true)
+})
+
+test('comes up over text when asked, and stays up while it is there', () => {
+  const clicked = newPet()
+  run(clicked, RESTING, 40, EVERYWHERE)
+  press(clicked, REGION_COLUMNS)
+  run(clicked, RESTING, 100, EVERYWHERE)
+  expect(clicked.isDown).toBe(false)
+
+  const asked = newPet()
+  run(asked, RESTING, 40, EVERYWHERE)
+  run(asked, { ...RESTING, cue: { id: 1, trick: 'dance', isAsked: true } }, 30, EVERYWHERE)
+  expect(asked.isDown).toBe(false)
+  expect(asked.act).toBe('dance')
+})
+
+test('hears clicks on himself only', async ($, on) => {
+  world(on)
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount(SITE)
+  await ui.resize({ in: 'pet', columns: REGION_COLUMNS, rows: REGION_ROWS })
+  await ui.setMotionReduced(true)
+  const drawn = async () => JSON.stringify(await ui.drawn({ in: 'pet' }))
+  const standing = await drawn()
+
+  const click = async (x: number, y: number) => {
+    await ui.pointer({ type: 'down', x, y, button: 'left' })
+    await ui.advance(1000)
+  }
+  await click(2, 6)
+  await click(26, 0)
+  expect(await drawn()).toBe(standing)
+  await click(26, 5)
+  const ducked = await drawn()
+  expect(ducked).not.toBe(standing)
+  await click(26, 5)
+  expect(await drawn()).toBe(ducked)
+  await click(26, 7)
+  expect(await drawn()).toBe(standing)
+  await ui.unmount()
+})
+
+test('/crew hide puts him away until he is asked for again', async ($, on) => {
+  world(on)
+  await $.session.start(SESSION)
+  const petIn = async () => {
+    const ui = await $.ui.mount(SITE)
+    const found = await ui.find({ type: 'Client' })
+    await ui.unmount()
+    return found?.props?.props
+  }
+  for (const [args, props] of [
+    ['show', { cue: { trick: 'hop', isAsked: true, isEntrance: true } }],
+    ['fly', { cue: { trick: 'fly', isAsked: true, isEntrance: true } }],
+    ['slash', { pet: 'slash' }],
+  ] as const) {
+    expect((await $.command.run({ ...COMMAND, args: 'hide' })).text).toContain('/crew show')
+    expect(await petIn()).toBe(undefined)
+    await $.command.run({ ...COMMAND, args })
+    expect(await petIn()).toMatchObject(props)
+  }
 })
 
 test('covers the text he cannot avoid, and lets none through his gaps', () => {

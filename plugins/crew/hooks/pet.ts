@@ -23,6 +23,16 @@ export type Pet = {
   /** Frames since anything happened; enough of them and he nods off. */
   quiet: number
   lastCue: number
+  /** What you told him by clicking or asking; on `auto`, he ducks and rises by himself. */
+  wish: 'auto' | 'up' | 'down'
+  /** Ducked, with only his head out, and how many pixels he has sunk so far. */
+  isDown: boolean
+  depth: number
+  /** Whether he is over some text, and for how many frames that has not changed. */
+  isOverText: boolean
+  held: number
+  /** Frames left for a second click to make it a double one. */
+  clickLeft: number
   random: () => number
 }
 
@@ -33,6 +43,14 @@ export const REGION_ROWS = 8
 export const SLEEP_AFTER = 1800
 /** A minute after Claude is done, it is your turn, and he lets you know. */
 export const WAIT_AFTER = 600
+
+/** Pixels he sinks to leave two rows of him. */
+const DUCK_DEPTH = 8
+const DUCK_STEP = 2
+/** Long enough for text that is only passing by. */
+const DUCK_AFTER = 20
+const RISE_AFTER = 10
+const DOUBLE_CLICK_FRAMES = 4
 
 const LENGTH: Record<Exclude<Act, 'walk' | 'slide'>, number> = {
   idle: 40,
@@ -56,7 +74,7 @@ const LENGTH: Record<Exclude<Act, 'walk' | 'slide'>, number> = {
 const SECRET_ODDS = 0.01
 const SNOWMAN_ODDS = 0.02
 
-/** Acts he leaves to step aside from text; a short trick is played out where he stands. */
+/** Acts he leaves at once to step aside from text; the others get `DUCK_AFTER` frames, enough for a short trick. */
 const SETTLED: readonly Act[] = ['idle', 'sleep', 'type', 'coffee', 'full', 'wait']
 /** What he gets up to with nothing to do. */
 const IDLE_TRICKS: readonly Act[] = ['walk', 'walk', 'slide', 'fly', 'dance', 'idle', 'idle']
@@ -64,7 +82,10 @@ const CLICK_TRICKS: readonly Trick[] = ['love', 'fly', 'dance', 'slide']
 
 export function createPet (columns: number, lastCue: number, random: () => number = Math.random): Pet {
   const x = Math.max(0, columns - SPRITE_WIDTH - 2)
-  return { act: 'idle', t: 0, x, from: x, to: x, isFacingLeft: true, quiet: 0, lastCue, random }
+  return {
+    act: 'idle', t: 0, x, from: x, to: x, isFacingLeft: true, quiet: 0, lastCue,
+    wish: 'auto', isDown: false, depth: 0, isOverText: false, held: 0, clickLeft: 0, random,
+  }
 }
 
 function pick<T> (random: () => number, items: readonly T[]): T {
@@ -125,35 +146,77 @@ function choose (pet: Pet, props: PetProps): Act {
   return pet.act === 'idle' ? pick(pet.random, IDLE_TRICKS) : 'idle'
 }
 
+/** Decides whether he stands or ducks, once a frame; `isStill` skips the way there. */
+export function settle (pet: Pet, columns: number, rows: number, taken: readonly Taken[], isStill = false) {
+  if (pet.clickLeft > 0 && --pet.clickLeft === 0) pet.wish = pet.isDown ? 'up' : 'down'
+
+  const isOverText = isCovered(pet.x, rows, taken)
+  pet.held = isOverText === pet.isOverText ? pet.held + 1 : 0
+  pet.isOverText = isOverText
+
+  if (pet.wish !== 'auto') pet.isDown = pet.wish === 'down'
+  else if (isOverText && pet.held >= DUCK_AFTER && findFreeSpot(pet.x, columns, rows, taken) === undefined) pet.isDown = true
+  else if (!isOverText && pet.held >= RISE_AFTER) pet.isDown = false
+  // Kept up over this text only; the next one is a new matter.
+  if (pet.wish === 'up' && !isOverText) pet.wish = 'auto'
+
+  if (pet.isDown && pet.act !== 'idle' && pet.act !== 'walk') start(pet, 'idle', columns)
+  const goal = pet.isDown ? DUCK_DEPTH : 0
+  pet.depth = isStill ? goal : pet.depth + Math.max(-DUCK_STEP, Math.min(DUCK_STEP, goal - pet.depth))
+}
+
 /** Moves him on by one frame. */
 export function step (pet: Pet, props: PetProps, columns: number, rows: number, taken: readonly Taken[]) {
   pet.t += 1
   pet.quiet = props.isWorking ? 0 : pet.quiet + 1
   pet.x = Math.min(pet.x, Math.max(0, columns - widthOf(pet.act)))
 
+  settle(pet, columns, rows, taken)
+
   const { cue } = props
   if (cue !== null && cue.id !== pet.lastCue) {
     pet.lastCue = cue.id
     pet.quiet = cue.trick === 'sleep' ? SLEEP_AFTER : 0
-    return start(pet, cue.trick, columns)
+    if (cue.isAsked) rise(pet)
+    if (!pet.isDown) return start(pet, cue.trick, columns)
   }
 
   // A walk is let finish: it may be the one that gets him out of the way of some text.
-  if (props.isWorking && (pet.act === 'idle' || pet.act === 'sleep')) return start(pet, 'type', columns)
+  if (props.isWorking && !pet.isDown && (pet.act === 'idle' || pet.act === 'sleep')) return start(pet, 'type', columns)
 
   if (isTravelling(pet)) {
     const progress = Math.min(1, pet.t / Math.max(1, lengthOf(pet) - (pet.act === 'slide' ? 8 : 0)))
     pet.x = Math.round(pet.from + (pet.to - pet.from) * progress)
-  } else if (SETTLED.includes(pet.act) && isCovered(pet.x, rows, taken)) {
+  } else if (pet.isOverText && (SETTLED.includes(pet.act) || (pet.held >= DUCK_AFTER && pet.wish !== 'up'))) {
     const spot = findFreeSpot(pet.x, columns, rows, taken)
     if (spot !== undefined && spot !== pet.x) return start(pet, 'walk', columns, spot)
   }
 
-  if (pet.t >= lengthOf(pet)) start(pet, choose(pet, props), columns)
+  if (pet.t >= lengthOf(pet)) start(pet, pet.isDown ? 'idle' : choose(pet, props), columns)
 }
 
-/** Someone poked him. */
-export function poke (pet: Pet, columns: number) {
+function rise (pet: Pet) {
+  pet.wish = 'up'
+  pet.isDown = false
+}
+
+/** Whether that cell of the region is on what shows of him. */
+export function isOnPet (pet: Pet, x: number, y: number, rows: number) {
+  return x >= pet.x && x < pet.x + SPRITE_WIDTH && y >= rows - (SPRITE_HEIGHT - pet.depth) / 2
+}
+
+/** Someone clicked him: once to duck or come back, twice for a trick. */
+export function press (pet: Pet, columns: number) {
+  if (pet.clickLeft === 0) {
+    pet.clickLeft = DOUBLE_CLICK_FRAMES
+    return
+  }
+  pet.clickLeft = 0
+  rise(pet)
+  poke(pet, columns)
+}
+
+function poke (pet: Pet, columns: number) {
   const isAsleep = pet.act === 'sleep'
   pet.quiet = 0
   start(pet, isAsleep ? 'oops' : pick(pet.random, CLICK_TRICKS), columns)
@@ -165,5 +228,8 @@ export function draw (pet: Pet, props: PetProps, columns: number, rows: number):
   const character = CHARACTERS[props.pet]
   if (pet.act === 'snowman') playInSnow(stage, props.pet, character)
   else character(stage)
-  return grid
+  if (pet.depth === 0) return grid
+  // He sinks behind the prompt: what goes past the last row is not seen.
+  const above: Grid = Array.from({ length: pet.depth }, () => Array<string | undefined>(columns).fill(undefined))
+  return [...above, ...grid.slice(0, -pet.depth)]
 }

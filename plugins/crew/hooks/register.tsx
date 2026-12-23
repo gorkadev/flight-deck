@@ -21,10 +21,18 @@ const CROWDED_AT = 75
 const cue = atom({ plugin: 'crew', key: 'cue' } as const, null as Cue | null)
 const isWorktree = atom({ plugin: 'crew', key: 'isWorktree' } as const, false)
 const isCrowded = atom({ plugin: 'crew', key: 'isCrowded' } as const, false)
+const isHidden = atom({ plugin: 'crew', key: 'isHidden' } as const, false)
 const pet = atom({ plugin: 'crew', key: 'pet' } as const, 'penguin' as PetName)
 
 async function play ($: EngineInterface, trick: Trick) {
   await update($, cue, last => ({ id: (last?.id ?? 0) + 1, trick }))
+}
+
+/** A trick someone asked for: he comes out for it, wherever he was. */
+async function perform ($: EngineInterface, trick: Trick) {
+  const isEntrance = await read($, isHidden)
+  await update($, cue, last => ({ id: (last?.id ?? 0) + 1, trick, isAsked: true, isEntrance }))
+  if (isEntrance) await update($, isHidden, () => false)
 }
 
 const petNamed = (name: unknown) => PET_NAMES.find(known => known === name)
@@ -49,8 +57,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'crew',
-      description: `Pick your pet (${PET_NAMES.join(', ')}) or ask for a trick (${TRICKS.join(', ')})`,
-      argumentHint: '[pet | trick]',
+      description: `Pick your pet (${PET_NAMES.join(', ')}), ask for a trick (${TRICKS.join(', ')}), or hide and show it`,
+      argumentHint: '[pet | trick | hide | show]',
     })
     await Promise.all([checkWorktree($), recallPet($)])
     return next(e)
@@ -58,17 +66,26 @@ export const register: Register = on => {
 
   on('command.run', { command: 'crew' }, async ($, e) => {
     const asked = e.args.trim().toLowerCase()
+    if (asked === 'hide') {
+      await update($, isHidden, () => true)
+      return { text: 'Crew: hidden for this session. Bring it back with /crew show' }
+    }
+    if (asked === 'show') {
+      await perform($, 'hop')
+      return { text: 'Crew: here again' }
+    }
+
     const picked = petNamed(asked)
     if (picked !== undefined) {
       await update($, pet, () => picked)
-      await play($, 'hop')
+      await perform($, 'hop')
       const isKept = await $.store.set('pet', picked).then(() => true, () => false)
       return { text: isKept ? `Crew: ${picked}` : `Crew: ${picked}, for this session only (it could not be saved)` }
     }
 
     const trick = asked === '' ? 'love' : [...TRICKS, ...SECRETS].find(name => name === asked)
-    if (trick === undefined) return { text: `Pets: ${PET_NAMES.join(', ')}. Tricks: ${TRICKS.join(', ')}` }
-    await play($, trick)
+    if (trick === undefined) return { text: `Pets: ${PET_NAMES.join(', ')}. Tricks: ${TRICKS.join(', ')}. Also: hide, show` }
+    await perform($, trick)
     return { text: `Crew: ${trick}` }
   })
 
@@ -106,6 +123,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const columns = Math.min(REGION_COLUMNS, e.props.floatColumns - 2)
     if (e.surface !== 'terminal' || columns < MIN_COLUMNS || e.props.floatRows < REGION_ROWS) return next(e)
+    if (await read($, isHidden)) return next(e)
 
     const [lastCue, isLinked, isFull, name, now] = await Promise.all([
       read($, cue), read($, isWorktree), read($, isCrowded), read($, pet), $.clock.now(),

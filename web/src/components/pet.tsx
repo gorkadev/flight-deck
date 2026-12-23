@@ -3,7 +3,8 @@ import {
   createPet,
   draw,
   FRAME_MS,
-  poke,
+  isOnPet,
+  press,
   REGION_COLUMNS,
   REGION_ROWS,
   start,
@@ -32,7 +33,7 @@ type PetProps = {
 function Pet({ className, ...props }: PetProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const latest = useRef(props)
-  const pokeRef = useRef<(column: number) => void>(undefined)
+  const pressRef = useRef<(column: number, row: number) => void>(undefined)
 
   useEffect(() => {
     latest.current = props
@@ -62,9 +63,9 @@ function Pet({ className, ...props }: PetProps) {
       // A telling frame for anyone who asked for no motion.
       if (stillness.matches) pet.t = 14
     }
-    pokeRef.current = (column) => {
-      if (column >= pet.x && column < pet.x + SPRITE_WIDTH) {
-        poke(pet, REGION_COLUMNS)
+    pressRef.current = (column, row) => {
+      if (!loop && isOnPet(pet, column, row, REGION_ROWS)) {
+        press(pet, REGION_COLUMNS)
       }
     }
 
@@ -84,6 +85,7 @@ function Pet({ className, ...props }: PetProps) {
       if (request && request.id !== lastRequest) {
         lastRequest = request.id
         pet.quiet = 0
+        pet.wish = "up"
         start(pet, request.act, REGION_COLUMNS)
       }
       const isDue = now - lastFrame >= FRAME_MS / (speed ?? 1)
@@ -117,8 +119,12 @@ function Pet({ className, ...props }: PetProps) {
       height={REGION_ROWS * 2}
       aria-hidden="true"
       onClick={(event) => {
-        const { left, width } = event.currentTarget.getBoundingClientRect()
-        pokeRef.current?.(((event.clientX - left) / width) * REGION_COLUMNS)
+        const { left, top, width, height } =
+          event.currentTarget.getBoundingClientRect()
+        pressRef.current?.(
+          ((event.clientX - left) / width) * REGION_COLUMNS,
+          ((event.clientY - top) / height) * REGION_ROWS
+        )
       }}
       className={cn("block w-full [image-rendering:pixelated]", className)}
     />

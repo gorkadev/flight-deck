@@ -1,7 +1,7 @@
 import type { ClientModule, ClientSurface, RenderNode } from 'claude-code'
 
 import type { PetProps } from '../types'
-import { createPet, draw, FRAME_MS, poke, REGION_COLUMNS, REGION_ROWS, step } from './pet'
+import { createPet, draw, FRAME_MS, isOnPet, press, REGION_COLUMNS, REGION_ROWS, settle, step } from './pet'
 import type { Pet } from './pet'
 import type { Grid } from './stage'
 import { PALETTE } from './sprites'
@@ -52,22 +52,24 @@ function frameOf (live: Live, surface: ClientSurface<number>) {
 }
 
 function begin (props: PetProps, surface: ClientSurface<number>): Live {
-  // A cue from before he was drawn is old news.
-  const live: Live = { pet: createPet(sizeOf(surface).columns, props.cue?.id ?? 0), props, shown: '' }
+  // A cue from before he was drawn is old news, unless it is what brought him.
+  const lastCue = props.cue === null || props.cue.isEntrance ? 0 : props.cue.id
+  const live: Live = { pet: createPet(sizeOf(surface).columns, lastCue), props, shown: '' }
   lives.set(surface, live)
 
   let frame = 0
   surface.every(FRAME_MS, () => {
-    // Nobody is looking, or they asked for stillness: he waits, and reacts once they are back.
-    if (!surface.isWindowFocused || surface.isMotionReduced) return
+    // Nobody is looking: he waits, and reacts once they are back.
+    if (!surface.isWindowFocused) return
     const { columns, rows } = sizeOf(surface)
-    step(live.pet, live.props, columns, rows, surface.beneath)
+    // Asked for stillness, all he does is get out of the way.
+    if (surface.isMotionReduced) settle(live.pet, columns, rows, surface.beneath, true)
+    else step(live.pet, live.props, columns, rows, surface.beneath)
     if (JSON.stringify(frameOf(live, surface)) !== live.shown) surface.setState(++frame)
   })
   surface.onPointer(e => {
     const { columns, rows } = sizeOf(surface)
-    const isOnHim = e.x >= live.pet.x && e.x < live.pet.x + 11 && e.y >= rows - 6
-    if (e.type === 'down' && isOnHim) poke(live.pet, columns)
+    if (e.type === 'down' && e.button === 'left' && isOnPet(live.pet, e.x, e.y, rows)) press(live.pet, columns)
   })
   return live
 }
