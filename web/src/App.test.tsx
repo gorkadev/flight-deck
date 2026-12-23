@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { MemoryRouter } from "react-router"
-import { beforeEach, expect, test } from "vitest"
+import { beforeEach, expect, test, vi } from "vitest"
 import { ThemeProvider } from "@/components/theme-provider"
 import { App } from "./App"
 import { areSecretsVisible } from "@/lib/secrets"
@@ -44,7 +44,7 @@ test.each(["/", "/playground"])("every control on %s has a name", (path) => {
 })
 
 test("the worktree switch turns the preview into a worktree", async () => {
-  open()
+  open("/playground")
   expect(screen.getByText(/main · original/)).toBeTruthy()
 
   screen.getByRole("switch", { name: "In a worktree" }).focus()
@@ -98,12 +98,44 @@ test("the tricks are one link away from the home page", async () => {
   expect(screen.getAllByRole("button", { name: /^Play / })).toHaveLength(15)
 })
 
-test("copies the commands of the tab that is open", async () => {
+test("copies a prompt that installs only the picked mods", async () => {
   const user = userEvent.setup()
   open()
+  const copy = screen.getByRole("button", { name: "Copy install prompt" })
 
-  await user.click(screen.getByRole("tab", { name: "Shell" }))
-  await user.click(screen.getByRole("button", { name: "Copy" }))
+  await user.click(copy)
+  const both = await navigator.clipboard.readText()
+  expect(both).toContain("claude plugin marketplace add gorkadev/flight-deck")
+  expect(both).toContain("claude plugin install wingman@flight-deck")
+  expect(both).toContain("claude plugin install waypoint@flight-deck")
+  expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy()
 
-  expect(await navigator.clipboard.readText()).toMatch(/^claude plugin/)
+  await user.click(screen.getByRole("checkbox", { name: "wingman" }))
+  await user.click(screen.getByRole("button", { name: "Copy install prompt" }))
+  const one = await navigator.clipboard.readText()
+  expect(one).not.toContain("wingman")
+  expect(one).toContain("claude plugin install waypoint@flight-deck")
+})
+
+test("there is nothing to copy with no mod picked", async () => {
+  open()
+  for (const name of ["wingman", "waypoint"]) {
+    await userEvent.click(screen.getByRole("checkbox", { name }))
+  }
+  expect(
+    screen
+      .getByRole("button", { name: "Copy install prompt" })
+      .matches(":disabled, [aria-disabled=true]")
+  ).toBe(true)
+})
+
+test("shows the prompt when the clipboard is out of reach", async () => {
+  const user = userEvent.setup()
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error())
+  open()
+  expect(screen.queryByText(/claude plugin install/)).toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Copy install prompt" }))
+
+  expect(await screen.findByText(/claude plugin install/)).toBeTruthy()
 })

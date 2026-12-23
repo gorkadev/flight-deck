@@ -18,6 +18,7 @@ function Home() {
           above your prompt.
         </p>
       </div>
+      <Install />
       <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
         <Preview settings={settings} />
         <div className="flex flex-col gap-8">
@@ -28,7 +29,6 @@ function Home() {
           </Button>
         </div>
       </div>
-      <Install />
     </main>
   )
 }
