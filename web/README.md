@@ -12,3 +12,12 @@ bun run dev
 bun run test
 bun run build
 ```
+
+It runs on <http://localhost:5173/flight-deck/>.
+
+## Deploying
+
+Pushing to `main` builds and deploys through GitHub Actions, or `bun run cf:deploy` by hand. The site has a
+Cloudflare Worker of its own on the route `gorkadev.com/flight-deck*`, separate from the one that owns the
+apex. The prefix is in `base` and `outDir` in `vite.config.ts`, in the `build` script and in `wrangler.jsonc`,
+and all of them have to agree.

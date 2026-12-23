@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gorkadev-flight-deck",
+  "compatibility_date": "2026-08-26",
+  "assets": {
+    // `dist/` holds a `flight-deck/` folder, so /flight-deck/ maps onto it.
+    "directory": "./dist",
+    // Client-side routing: unknown paths fall back to the app shell.
+    "not_found_handling": "single-page-application"
+  },
+  // A path route, not a custom domain: gorkadev.com itself belongs to the
+  // landing Worker, and routes are evaluated before it.
+  "routes": [
+    {
+      "pattern": "gorkadev.com/flight-deck*",
+      "zone_name": "gorkadev.com"
+    }
+  ]
+}

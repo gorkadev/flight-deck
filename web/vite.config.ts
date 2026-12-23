@@ -5,6 +5,11 @@ import { defineConfig } from "vite"
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Served under gorkadev.com/flight-deck, behind a Worker route of its own. Without this base the assets
+  // would be requested from /assets/, outside the route, and the landing page would answer instead.
+  base: "/flight-deck/",
+  // Mirrors the URL path, so that Workers static assets map /flight-deck/ onto it.
+  build: { outDir: "dist/flight-deck", emptyOutDir: true },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

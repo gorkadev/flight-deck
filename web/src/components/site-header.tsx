@@ -25,7 +25,11 @@ function SiteHeader() {
         to="/"
         className="mr-auto flex items-center gap-2 text-sm font-semibold"
       >
-        <img src="/favicon.svg" alt="" className="size-5" />
+        <img
+          src={`${import.meta.env.BASE_URL}favicon.svg`}
+          alt=""
+          className="size-5"
+        />
         flight-deck
       </Link>
       <Button variant="ghost" size="sm" render={<Link to="/playground" />}>
