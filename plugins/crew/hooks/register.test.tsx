@@ -3,7 +3,7 @@ import type { On } from 'claude-code'
 
 import type { PetProps } from '../types'
 import { PET_NAMES, BODIES } from './characters'
-import { createPet, draw, press, REGION_COLUMNS, REGION_ROWS, settle, start, step } from './pet'
+import { carry, createPet, draw, drop, press, REGION_COLUMNS, REGION_ROWS, settle, start, step } from './pet'
 import type { Act, Taken } from './pet'
 import { PALETTE, SLIDE_WIDTH, SPRITE_WIDTH } from './sprites'
 import { isChristmas } from './season'
@@ -283,6 +283,7 @@ test('hears clicks on himself only', async ($, on) => {
 
   const click = async (x: number, y: number) => {
     await ui.pointer({ type: 'down', x, y, button: 'left' })
+    await ui.pointer({ type: 'up', x, y, button: 'left' })
     await ui.advance(1000)
   }
   await click(2, 6)
@@ -296,6 +297,54 @@ test('hears clicks on himself only', async ($, on) => {
   await click(26, 7)
   expect(await drawn()).toBe(standing)
   await ui.unmount()
+})
+
+test('is dragged along his ledge, and no click comes of it', async ($, on) => {
+  world(on)
+  await $.session.start(SESSION)
+  const ui = await $.ui.mount(SITE)
+  await ui.resize({ in: 'pet', columns: REGION_COLUMNS, rows: REGION_ROWS })
+  await ui.setMotionReduced(true)
+  const drawn = async () => JSON.stringify(await ui.drawn({ in: 'pet' }))
+  const point = async (type: 'down' | 'move' | 'up', x: number, y = 6) => {
+    await ui.pointer({ type, x, y, button: 'left' })
+    await ui.advance(1000)
+    return drawn()
+  }
+  const atHome = await drawn()
+
+  // Up and down is no way to go.
+  await point('down', 26)
+  expect(await point('move', 26, 2)).toBe(atHome)
+  const held = await point('move', 16)
+  expect(held).not.toBe(atHome)
+  // The ledge ends before the pointer does.
+  const atTheEnd = await point('move', -5)
+  expect(atTheEnd).not.toBe(held)
+  expect(await point('move', -40)).toBe(atTheEnd)
+  // He looks where he is taken, so the last step is to the left, as he stood.
+  await point('move', 27)
+  await point('move', 26)
+  expect(await point('up', 26)).toBe(atHome)
+  // Let go of, he no longer follows.
+  expect(await point('move', 10)).toBe(atHome)
+  await ui.unmount()
+})
+
+test('kicks about while he is held, over text or not', () => {
+  const pet = newPet()
+  carry(pet, pet.x - 9, REGION_COLUMNS)
+  const frames = new Set<string>()
+  for (let i = 0; i < 40; i++) {
+    run(pet, { ...WORKING, cue: { id: 1, trick: 'dance' } }, 1, EVERYWHERE)
+    frames.add(JSON.stringify(draw(pet, RESTING, REGION_COLUMNS, REGION_ROWS)))
+  }
+  expect(pet.x).toBe(newPet().x - 9)
+  expect(pet.isDown).toBe(false)
+  expect(frames.size).toBeGreaterThan(1)
+  drop(pet, REGION_COLUMNS)
+  run(pet, WORKING, 2)
+  expect(pet.act).toBe('type')
 })
 
 test('/crew hide puts him away until he is asked for again', async ($, on) => {

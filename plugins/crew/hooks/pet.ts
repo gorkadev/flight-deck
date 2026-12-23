@@ -31,6 +31,8 @@ export type Pet = {
   /** Whether he is over some text, and for how many frames that has not changed. */
   isOverText: boolean
   held: number
+  /** Picked up, on the end of the pointer. */
+  isHeld: boolean
   /** Frames left for a second click to make it a double one. */
   clickLeft: number
   random: () => number
@@ -84,7 +86,7 @@ export function createPet (columns: number, lastCue: number, random: () => numbe
   const x = Math.max(0, columns - SPRITE_WIDTH - 2)
   return {
     act: 'idle', t: 0, x, from: x, to: x, isFacingLeft: true, quiet: 0, lastCue,
-    wish: 'auto', isDown: false, depth: 0, isOverText: false, held: 0, clickLeft: 0, random,
+    wish: 'auto', isDown: false, depth: 0, isOverText: false, held: 0, isHeld: false, clickLeft: 0, random,
   }
 }
 
@@ -154,7 +156,10 @@ export function settle (pet: Pet, columns: number, rows: number, taken: readonly
   pet.held = isOverText === pet.isOverText ? pet.held + 1 : 0
   pet.isOverText = isOverText
 
-  if (pet.wish !== 'auto') pet.isDown = pet.wish === 'down'
+  if (pet.isHeld) {
+    pet.held = 0
+    pet.isDown = false
+  } else if (pet.wish !== 'auto') pet.isDown = pet.wish === 'down'
   else if (isOverText && pet.held >= DUCK_AFTER && findFreeSpot(pet.x, columns, rows, taken) === undefined) pet.isDown = true
   else if (!isOverText && pet.held >= RISE_AFTER) pet.isDown = false
   // Kept up over this text only; the next one is a new matter.
@@ -172,6 +177,7 @@ export function step (pet: Pet, props: PetProps, columns: number, rows: number, 
   pet.x = Math.min(pet.x, Math.max(0, columns - widthOf(pet.act)))
 
   settle(pet, columns, rows, taken)
+  if (pet.isHeld) return
 
   const { cue } = props
   if (cue !== null && cue.id !== pet.lastCue) {
@@ -214,6 +220,25 @@ export function press (pet: Pet, columns: number) {
   pet.clickLeft = 0
   rise(pet)
   poke(pet, columns)
+}
+
+/** Carried along the ledge: his legs keep going, and he goes nowhere by himself. */
+export function carry (pet: Pet, x: number, columns: number) {
+  if (!pet.isHeld) {
+    pet.isHeld = true
+    pet.act = 'walk'
+    pet.t = 0
+  }
+  const next = Math.max(0, Math.min(columns - SPRITE_WIDTH, x))
+  if (next !== pet.x) pet.isFacingLeft = next < pet.x
+  pet.x = next
+}
+
+export function drop (pet: Pet, columns: number) {
+  pet.isHeld = false
+  pet.clickLeft = 0
+  pet.quiet = 0
+  start(pet, 'idle', columns)
 }
 
 function poke (pet: Pet, columns: number) {

@@ -24,6 +24,7 @@ They all react to the same things, each in its own way:
 | Three quiet minutes go by | falls asleep |
 | You click it | ducks, with only its head out; click again and it is back |
 | You double-click it | shows off |
+| You drag it along the prompt | kicks until you let go |
 | You are in a git worktree | wears a hard hat |
 
 It takes no rows from the session. When there is text where it stands, it steps aside if there is room,

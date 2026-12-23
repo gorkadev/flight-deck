@@ -1,7 +1,7 @@
 import type { ClientModule, ClientSurface, RenderNode } from 'claude-code'
 
 import type { PetProps } from '../types'
-import { createPet, draw, FRAME_MS, isOnPet, press, REGION_COLUMNS, REGION_ROWS, settle, step } from './pet'
+import { carry, createPet, draw, drop, FRAME_MS, isOnPet, press, REGION_COLUMNS, REGION_ROWS, settle, step } from './pet'
 import type { Pet } from './pet'
 import type { Grid } from './stage'
 import { PALETTE } from './sprites'
@@ -58,6 +58,8 @@ function begin (props: PetProps, surface: ClientSurface<number>): Live {
   lives.set(surface, live)
 
   let frame = 0
+  /** Where on him the pointer went down. */
+  let grab: { pointerX: number; x: number } | undefined
   surface.every(FRAME_MS, () => {
     // Nobody is looking: he waits, and reacts once they are back.
     if (!surface.isWindowFocused) return
@@ -69,7 +71,18 @@ function begin (props: PetProps, surface: ClientSurface<number>): Live {
   })
   surface.onPointer(e => {
     const { columns, rows } = sizeOf(surface)
-    if (e.type === 'down' && e.button === 'left' && isOnPet(live.pet, e.x, e.y, rows)) press(live.pet, columns)
+    const { pet } = live
+    if (e.type === 'down' && e.button === 'left' && isOnPet(pet, e.x, e.y, rows)) grab = { pointerX: e.x, x: pet.x }
+    if (grab === undefined) return
+
+    if (e.type === 'move' && (pet.isHeld || e.x !== grab.pointerX)) {
+      carry(pet, grab.x + e.x - grab.pointerX, columns)
+      surface.setState(++frame)
+    }
+    if (e.type !== 'up') return
+    grab = undefined
+    if (pet.isHeld) drop(pet, columns)
+    else press(pet, columns)
   })
   return live
 }
